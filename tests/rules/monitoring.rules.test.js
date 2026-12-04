@@ -61,42 +61,25 @@ test('courses: students cannot create, classify or delete', async () => {
   await assertFails(setDoc(doc(anon(), 'courses', 'x'), course()));
 });
 
-// DIAGNOSTIC-ONLY (temporary, to be reverted): logs every write of the next test with its input, then rethrows unchanged.
-let diagN = 0;
-async function dg(label, data, make) {
-  const n = ++diagN;
-  console.log(`DIAG #${n} START ${label} data=${JSON.stringify(data)}`);
-  try {
-    const r = await make();
-    console.log(`DIAG #${n} OK    ${label}`);
-    return r;
-  } catch (e) {
-    console.log(`DIAG #${n} ERROR ${label} code=${e && e.code} message=${String(e && e.message).replace(/\n/g, ' | ')}`);
-    throw e;
-  }
-}
-
 test('batches and lectures: monitoring is inherit, on or off and nothing else', async () => {
   // Setup only: "on" needs a published, explicitly paid parent course (courseAllowsMonitoring in firestore.rules), so seed one
   // (rules disabled, like the other tests). No assertion below was changed.
   await seedCourse('class-10', course({ free: false }));
-  await env.withSecurityRulesDisabled(async (ctx) => {
-    const c = await getDoc(doc(ctx.firestore(), 'courses', 'class-10'));
-    console.log(`DIAG seeded courses/class-10 exists=${c.exists()} data=${JSON.stringify(c.data())}`);
-  });
+  // VARIANT A (diagnostic only): read the seeded course back, nothing else.
+  await env.withSecurityRulesDisabled(async (ctx) => { await getDoc(doc(ctx.firestore(), 'courses', 'class-10')); });
   const db = admin();
   for (const m of ['inherit', 'on', 'off']) {
-    await dg(`assertSucceeds batches/b-${m}`, batch({ monitoring: m }), () => assertSucceeds(setDoc(doc(db, 'batches', `b-${m}`), batch({ monitoring: m }))));
-    await dg(`assertSucceeds lectures/l-${m}`, lecture({ monitoring: m }), () => assertSucceeds(setDoc(doc(db, 'lectures', `l-${m}`), lecture({ monitoring: m }))));
+    await assertSucceeds(setDoc(doc(db, 'batches', `b-${m}`), batch({ monitoring: m })));
+    await assertSucceeds(setDoc(doc(db, 'lectures', `l-${m}`), lecture({ monitoring: m })));
   }
-  await dg('assertSucceeds batches/old', batch(), () => assertSucceeds(setDoc(doc(db, 'batches', 'old'), batch()))); // older documents have no field
-  await dg('assertSucceeds lectures/old', lecture(), () => assertSucceeds(setDoc(doc(db, 'lectures', 'old'), lecture())));
+  await assertSucceeds(setDoc(doc(db, 'batches', 'old'), batch())); // older documents have no field
+  await assertSucceeds(setDoc(doc(db, 'lectures', 'old'), lecture()));
   for (const m of ['maybe', true, 1, null]) {
-    await dg(`assertFails batches/bad monitoring=${String(m)}`, batch({ monitoring: m }), () => assertFails(setDoc(doc(db, 'batches', 'bad'), batch({ monitoring: m }))));
-    await dg(`assertFails lectures/bad monitoring=${String(m)}`, lecture({ monitoring: m }), () => assertFails(setDoc(doc(db, 'lectures', 'bad'), lecture({ monitoring: m }))));
+    await assertFails(setDoc(doc(db, 'batches', 'bad'), batch({ monitoring: m })));
+    await assertFails(setDoc(doc(db, 'lectures', 'bad'), lecture({ monitoring: m })));
   }
-  await dg('assertFails alice batches/x', batch({ monitoring: 'on' }), () => assertFails(setDoc(doc(alice(), 'batches', 'x'), batch({ monitoring: 'on' }))));
-  await dg('assertFails alice lectures/x', lecture({ monitoring: 'on' }), () => assertFails(setDoc(doc(alice(), 'lectures', 'x'), lecture({ monitoring: 'on' }))));
+  await assertFails(setDoc(doc(alice(), 'batches', 'x'), batch({ monitoring: 'on' })));
+  await assertFails(setDoc(doc(alice(), 'lectures', 'x'), lecture({ monitoring: 'on' })));
 });
 
 test('lectureSessions: nobody can write from a browser, not even an admin', async () => {
