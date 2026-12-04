@@ -51,7 +51,7 @@ jobs:
       - name: Run the rules tests
         run: |
           set -o pipefail
-          npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-arya-rules "node --test --test-reporter=tap tests/rules/*.test.js" | tee rules-output.txt
+          npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-arya-rules "node --test --test-concurrency=1 --test-reporter=tap tests/rules/*.test.js" | tee rules-output.txt
       - name: Make sure tests really ran and none failed
         run: |
           grep -E "^# tests [1-9][0-9]*$" rules-output.txt
