@@ -62,6 +62,9 @@ test('courses: students cannot create, classify or delete', async () => {
 });
 
 test('batches and lectures: monitoring is inherit, on or off and nothing else', async () => {
+  // Setup only: "on" needs a published, explicitly paid parent course (courseAllowsMonitoring in firestore.rules), so seed one
+  // (rules disabled, like the other tests). No assertion below was changed.
+  await seedCourse('class-10', course({ free: false }));
   const db = admin();
   for (const m of ['inherit', 'on', 'off']) {
     await assertSucceeds(setDoc(doc(db, 'batches', `b-${m}`), batch({ monitoring: m })));
