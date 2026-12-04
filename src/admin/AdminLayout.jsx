@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Layers, GraduationCap, Users, ClipboardList, BookOpen, ListTree, ListOrdered, PlayCircle, FileText, HelpCircle, Share2, Menu, X, Home, ShieldAlert, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, Layers, GraduationCap, ScanEye, Users, ClipboardList, BookOpen, ListTree, ListOrdered, PlayCircle, FileText, HelpCircle, Share2, Menu, X, Home, ShieldAlert, ShieldCheck, ExternalLink } from 'lucide-react';
 import { useAdminStatus, useContent } from '../cms/hooks';
 import { firebaseConfigError } from '../components/Login/firebase';
 import { BrandMark } from '../components/Header/Header';
@@ -11,6 +11,9 @@ import '../styles/admin.css';
 const ITEMS = [
   { to: '/admin/content', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/content/courses', label: 'Courses', icon: GraduationCap },
+  { to: '/admin/content/monitoring', label: 'Free / paid & monitoring', icon: ScanEye },
+  { to: '/admin/content/compliance', label: 'Compliance', icon: ShieldCheck },
+  { to: '/admin/content/attention', label: 'Attention estimates', icon: ScanEye },
   { to: '/admin/content/batches', label: 'Batches', icon: Layers },
   { to: '/admin/content/teachers', label: 'Teachers', icon: Users },
   { to: '/admin/content/subjects', label: 'Manage Subjects', icon: BookOpen },

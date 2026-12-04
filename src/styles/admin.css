@@ -39,3 +39,17 @@
 
 .adm-multi { border: 1px solid var(--ap-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; margin: 0; min-width: 0; }
 .adm-multi legend { font-weight: 600; padding: 0 4px; }
+
+/* Free / paid and monitoring table */
+.adm-table { width: 100%; border-collapse: collapse; }
+.adm-table th, .adm-table td { text-align: left; padding: 10px 12px; vertical-align: top; border-bottom: 1px solid var(--ap-border, rgba(127, 127, 127, 0.25)); }
+.adm-table td { display: grid; gap: 4px; }
+.adm-table tbody th { font-weight: 600; }
+
+/* Compliance management */
+.cmp-history { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.cmp-decision { display: grid; gap: 10px; max-width: 34rem; }
+.cmp-decision h4 { margin: 0; }
+.cmp-badge--verified { border-color: #2e9d5b; }
+.cmp-badge--rejected, .cmp-badge--withdrawn { border-color: var(--ap-danger, #c0392b); }
+.cmp-badge--expired { opacity: 0.75; }

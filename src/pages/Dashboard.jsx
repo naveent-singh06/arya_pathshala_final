@@ -7,12 +7,15 @@ import { TEACHERS, getTeacher } from '../data/teachers';
 import { TESTS } from '../data/practice';
 import { featuredCourse } from '../data/continueLearning';
 import { courseProgress } from '../data/learnerState';
+import { cameraFeatureEnabled } from '../engagement/faceTracker/cameraAdapter';
 import DashboardLearning from './hub/DashboardLearning';
 import ContinueCard from '../components/learn/ContinueCard';
 import RecentActivity from '../components/learn/RecentActivity';
 import { LogoWatermark } from '../components/learn/BrandBackground';
 import { CATEGORIES } from '../data/categories';
 import { accentStyle, Avatar, ProgressBar, DemoNote, EmptyState } from '../components/learn/shared';
+import { SHOW_LEGACY_TOOLS } from '../legacyTools';
+import { useUser } from '../UserContext';
 
 const QUICK = [
   { to: '/study-material', label: 'Notes & PDFs', icon: FileText },
@@ -21,8 +24,10 @@ const QUICK = [
   { to: '/tutor', label: 'AI Tutor', icon: Sparkles },
 ];
 
+// Face recognition is an admin-only legacy tool. It is hidden here unless the legacy tools are switched on
+// AND the signed-in account is a verified admin. (The route itself is protected either way.)
+const FACE_TOOL = { to: '/facerecog', label: 'Face recognition', icon: ScanFace };
 const TOOLS = [
-  { to: '/facerecog', label: 'Face recognition', icon: ScanFace },
   { to: '/personalattendance', label: 'Personal attendance', icon: UserCheck },
   { to: '/planner', label: 'Planner', icon: NotebookPen },
   { to: '/schedule', label: 'Schedule', icon: CalendarDays },
@@ -30,6 +35,7 @@ const TOOLS = [
 
 export default function Dashboard() {
   const { user, state } = useLearn();
+  const { isAdmin } = useUser() || {}; // from the signed admin claim, set in App.js
   const name = (user && (user.displayName || user.email)) || 'Student';
   const enrolled = state.enrolled.map(getCourse).filter(Boolean);
   const featured = featuredCourse(state);
@@ -57,6 +63,10 @@ export default function Dashboard() {
       </div>
 
       <DashboardLearning />
+
+      {cameraFeatureEnabled() && (
+        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; estimates, not learning scores)</span></p>
+      )}
 
       {featured ? (
         <ContinueCard course={featured} state={state} />
@@ -149,7 +159,7 @@ export default function Dashboard() {
       <section className="ap-card ap-panel" aria-labelledby="dash-tools">
         <h2 id="dash-tools">More tools</h2>
         <div className="ap-quicklinks">
-          {TOOLS.map(({ to, label, icon: Icon }) => (
+          {(SHOW_LEGACY_TOOLS && isAdmin ? [FACE_TOOL, ...TOOLS] : TOOLS).map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to} className="ap-card ap-quicklink"><Icon size={22} aria-hidden="true" />{label}</Link>
           ))}
         </div>

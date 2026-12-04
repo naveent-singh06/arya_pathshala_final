@@ -32,6 +32,11 @@ import HubTopic from "./pages/hub/HubTopic";
 import AdminLayout from "./admin/AdminLayout";
 import AdminOverview from "./admin/Overview";
 import AdminManager from "./admin/Manager";
+import AdminCourseMonitoring from "./admin/CourseMonitoring";
+import AdminCompliance from "./admin/Compliance";
+import AdminAttentionReports from "./admin/AttentionReports";
+import AttentionReports from "./pages/AttentionReports";
+import { legacyRoutes } from "./legacyRoutes";
 import { ThemeProvider } from "./theme/ThemeContext";
 import ThemePicker from "./theme/ThemePicker";
 import GalaxyBackground from "./components/Galaxy/GalaxyBackground";
@@ -43,14 +48,6 @@ import Register from "./components/Register/Register";
 import About from "./components/About/About";
 import Contact from "./components/Contact/Contact";
 import Features from "./components/Features/Features";
-import FaceRecog from "./components/Dashboard/FaceRecog/FaceRecog";
-import PersonalAttendance from "./components/Dashboard/PersonalAttendance/PersonalAttendance";
-import Attendance from "./components/DashboardAdmin/Attendance/Attendance";
-import StudRegister from "./components/Dashboard/StudRegister/StudRegister";
-import Planner from "./components/Dashboard/Planner/Planner";
-import Schedule from "./components/Dashboard/Schedule/Schedule";
-import Assistant from "./components/DashboardAdmin/Assistant/Assistant";
-import List from "./components/DashboardAdmin/List/List";
 import { UserProvider, useUser } from "./UserContext";
 import Footer from "./components/Footer/Footer";
 
@@ -166,6 +163,7 @@ function AppContent() {
           </Route>
           <Route path="/dashboard" element={needsLogin(<Dashboard />, "The dashboard")} />
           <Route path="/progress" element={needsLogin(<Progress />, "Progress")} />
+          <Route path="/attention-reports" element={needsLogin(<AttentionReports />, "Attention estimates")} />
           <Route path="/study" element={<Study />} />
           <Route path="/lectures" element={<LecturesHub />} />
           <Route path="/teachers" element={<TeacherList />} />
@@ -182,6 +180,9 @@ function AppContent() {
         {/* Admin content portal: access is decided by the signed admin claim inside AdminLayout. */}
         <Route path="/admin/content" element={<AdminLayout />}>
           <Route index element={<AdminOverview />} />
+          <Route path="monitoring" element={<AdminCourseMonitoring />} />
+          <Route path="compliance" element={<AdminCompliance />} />
+          <Route path="attention" element={<AdminAttentionReports />} />
           <Route path=":section" element={<AdminManager />} />
         </Route>
         <Route
@@ -218,14 +219,8 @@ function AppContent() {
         <Route path="/features" element={<Features />} />
         <Route path="/login" element={user ? <SignedInRedirect adminChecked={adminChecked} isAdmin={isAdmin} /> : <Login />} />
         <Route path="/register" element={user ? <SignedInRedirect adminChecked={adminChecked} isAdmin={isAdmin} /> : <Register />} />
-        <Route path="/facerecog" element={<FaceRecog />} />
-        <Route path="/personalattendance" element={<PersonalAttendance />} />
-        <Route path="/attendance" element={<Attendance />} />
-        <Route path="/studregister" element={<StudRegister />} />
-        <Route path="/planner" element={<Planner />} />
-        <Route path="/schedule" element={<Schedule />} />
-        <Route path="/assistant" element={<Assistant />} />
-        <Route path="/list" element={<List />} />
+        {/* Legacy tools (face recognition, attendance, ...): protected per route, see src/legacyRoutes.jsx. */}
+        {legacyRoutes({ user, adminChecked, isAdmin, configError: firebaseConfigError })}
         <Route path="/footer" element={<Footer />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

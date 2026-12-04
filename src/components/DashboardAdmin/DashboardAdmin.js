@@ -1,4 +1,5 @@
 import React from "react";
+import { SHOW_LEGACY_TOOLS } from "../../legacyTools";
 import { useNavigate } from "react-router-dom";
 import styles from "./DashboardAdmin.module.css";
 import { auth } from "../Login/firebase";
@@ -109,6 +110,7 @@ const Dashboard = () => {
           </div>
           </a>
 
+          {SHOW_LEGACY_TOOLS && (
           <a href="/facerecog">
           <div className={styles.card} >
             <img src={faceDetFeature1} alt="Video Analysis" className={styles.cardImage} />
@@ -121,6 +123,7 @@ const Dashboard = () => {
             </div>
           </div>
           </a>
+          )}
 
           <a href="/attendance">
           <div className={styles.card}>

@@ -1,3 +1,4 @@
+import { getAppCheckHeaders } from "../Login/appCheck";
 import { LIMITS } from "./constants";
 
 export const TUTOR_API_URL = `${process.env.REACT_APP_API_BASE_URL || ""}/api/tutor`;
@@ -103,7 +104,7 @@ export async function* streamTutorReply({
   try {
     response = await doFetch(TUTOR_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(await getAppCheckHeaders()) },
       body: JSON.stringify({ messages: prepareMessages(messages), subject, classLevel, language }),
       signal,
     });

@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore, initializeFirestore } from "firebase/firestore";
 import { getMissingFirebaseVars } from "./firebaseConfig";
+import { initFirebaseAppCheck } from "./appCheck";
 
 // Values come from the REACT_APP_FIREBASE_* environment variables (unchanged).
 const firebaseConfig = {
@@ -34,6 +35,9 @@ if (missing.length > 0) {
 } else {
   try {
     const app = initializeApp(firebaseConfig);
+    // App Check starts right after the app and before Auth/Firestore are created, so their requests can carry
+    // a token. It is optional: without its site key the website behaves as before. (No enforcement is set here.)
+    initFirebaseAppCheck(app);
     auth = getAuth(app);
     try {
       // Auto-detect long polling so Firestore also works behind proxies / school networks that block WebChannel streaming.

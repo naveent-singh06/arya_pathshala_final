@@ -72,3 +72,27 @@
 .hub-subjects a.ap-tab { text-decoration: none; }
 .hub-subjects .ap-tab[aria-current='page'] { background: var(--ap-brand); color: #fff !important; }
 .hub-subjects a.ap-tab { display: inline-flex; align-items: center; }
+
+/* Face Tracker status panel: sits below the video, never over it. */
+.ft-panel { border: 1px solid var(--ap-border, #d9d9e3); border-radius: 12px; padding: 12px 16px; display: grid; gap: 8px; }
+.ft-panel h3 { margin: 0; font-size: 1rem; }
+.ft-status { margin: 0; display: grid; gap: 4px; }
+.ft-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ft-row dt { font-weight: 600; min-width: 9rem; }
+.ft-row dd { margin: 0; }
+.ft-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ft-form { display: grid; gap: 8px; max-width: 28rem; }
+
+/* Camera tracking (Phase 3D). Always sits below the player, never over it. */
+.ft-camera-on { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #b00020; }
+.ft-camera-on::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #d50000; box-shadow: 0 0 0 3px rgba(213, 0, 0, .25); }
+.ft-camera-off { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.ft-camera-off::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #8a8a99; }
+.ft-live { font-size: 1.05rem; font-weight: 600; }
+.ft-report { display: grid; gap: 8px; border: 1px solid var(--ap-border, #d9d9e3); border-radius: 12px; padding: 12px 16px; }
+.ft-table { border-collapse: collapse; width: 100%; max-width: 40rem; }
+.ft-table th, .ft-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--ap-border, #d9d9e3); }
+.ft-table caption { text-align: left; font-size: .85rem; padding-bottom: 4px; }
+.ft-estimate { margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .ft-camera-on::before { animation: ft-pulse 2s ease-in-out infinite; } }
+@keyframes ft-pulse { 50% { box-shadow: 0 0 0 6px rgba(213, 0, 0, .1); } }

@@ -3,11 +3,17 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, Bookmark, ListChecks } from 'lucide-react';
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
-import { youTubeEmbedUrl, youTubeWatchUrl } from '../../cms/youtube';
+import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
 import { loadNote, saveNote, deleteNote } from '../../cms/userData';
 import { Tabs, TabPanel, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
+import TrackedPlayer, { PlainPlayer } from '../../engagement/TrackedPlayer';
+import { monitoringForLecture } from '../../engagement/monitoring';
+import FaceTrackerPanel from '../../engagement/faceTracker/FaceTrackerPanel';
+import { cameraFeatureEnabled } from '../../engagement/faceTracker/cameraAdapter';
+import { createPlaybackBus } from '../../engagement/playbackBus';
+import { auth } from '../../components/Login/firebase';
 import NotFound from '../NotFound';
 import '../../styles/hub.css';
 
@@ -19,13 +25,22 @@ const TABS = [
   { id: 'mine', label: 'My notes' },
 ];
 
-function Lectures({ lectures }) {
+const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
+
+function Lectures({ lectures, data, enrolled, signedIn }) {
   const [i, setI] = useState(0);
+  const bus = useMemo(() => createPlaybackBus(), [lectures.length ? lectures[Math.min(i, lectures.length - 1)].id : '']); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lectures.length) return <EmptyState title="Lecture coming soon">The video for this topic has not been published yet.</EmptyState>;
   const l = lectures[Math.min(i, lectures.length - 1)];
+  // Free or unclassified courses (and anything an admin has not switched on) keep the ordinary player.
+  const tracked = signedIn && monitoringForLecture(data, l, enrolled).allowed;
   return (
     <div className="ap-stack" style={{ gap: 12 }}>
-      <div className="ap-video"><iframe key={l.id} title={l.title} src={youTubeEmbedUrl(l.youtubeVideoId)} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
+      {tracked
+        ? <TrackedPlayer key={l.id} lecture={l} getToken={getToken} onPlayback={bus.emit} />
+        : <PlainPlayer lecture={l} />}
+      {tracked && <p className="ap-muted">Your watch time for this lecture is saved to your account. {cameraFeatureEnabled() ? 'The camera is used only if you choose to start camera tracking below.' : 'No camera is used.'}</p>}
+      {tracked && <FaceTrackerPanel key={l.id} lecture={l} getToken={getToken} playbackBus={bus} />}
       <h2>{l.title}</h2>
       <p className="ap-muted">{[l.teacherName && `Taught by ${l.teacherName}`, l.duration && `Duration ${l.duration}`].filter(Boolean).join(' · ')}</p>
       {l.description && <p>{l.description}</p>}
@@ -152,7 +167,7 @@ function MyNotes({ user, topicId }) {
 export default function HubTopic() {
   const { topicId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data, user, progress, progressActions } = useHub();
+  const { data, user, progress, progressActions, enrolled } = useHub();
   const topic = data.topics.find((t) => t.id === topicId);
   const tree = useMemo(() => (topic ? buildTree(data, topic.classId) : []), [data, topic]);
   const subject = tree.find((s) => s.id === (topic && topic.subjectId));
@@ -197,7 +212,7 @@ export default function HubTopic() {
       </div>
       <Tabs tabs={TABS.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
-        {tab === 'lecture' && <Lectures lectures={full.lectures} />}
+        {tab === 'lecture' && <Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} />}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}
         {tab === 'practice' && <Practice key={topicId} set="practice" questions={practice} attempts={p.attempts || 0} last={p.lastScore !== undefined ? { score: p.lastScore, total: p.lastTotal } : null} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t).catch(() => {})} />}

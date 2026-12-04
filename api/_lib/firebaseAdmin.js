@@ -3,6 +3,7 @@
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
+const { getAppCheck } = require('firebase-admin/app-check');
 const { ConfigError } = require('./errors');
 
 /**
@@ -40,5 +41,6 @@ function getAdminApp(env = process.env) {
 
 const getAuthAdmin = () => getAuth(getAdminApp());
 const getDb = () => getFirestore(getAdminApp());
+const getAppCheckAdmin = () => getAppCheck(getAdminApp());
 
-module.exports = { parseServiceAccount, getAdminApp, getAuthAdmin, getDb };
+module.exports = { parseServiceAccount, getAdminApp, getAuthAdmin, getDb, getAppCheckAdmin };

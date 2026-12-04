@@ -39,7 +39,7 @@ function parseJson(text) {
 function toHttpError(err) {
   if (err instanceof HttpError) return err;
   if (err instanceof ProviderError) {
-    console.error('[tutor] provider error:', err.kind, err.status || '', err.detail || err.message);
+    console.error('[tutor] provider error:', err.kind, err.status || ''); // never detail/message: it can echo the student's question
     if (err.kind === 'timeout') {
       return new HttpError(504, 'timeout', 'The AI took too long to answer. Please try again.');
     }
@@ -51,7 +51,7 @@ function toHttpError(err) {
     }
     return new HttpError(502, 'provider_error', 'The AI service had a problem. Please try again.');
   }
-  console.error('[tutor] unexpected error:', err && err.message);
+  console.error('[tutor] unexpected error:', (err && (err.code || err.name)) || 'unknown'); // never the message
   return new HttpError(500, 'internal_error', 'Something went wrong. Please try again.');
 }
 
@@ -66,6 +66,8 @@ function createTutorHandler(deps) {
   const readConfig = deps.getConfig || getConfig;
   const streamChat = deps.streamChat || streamChatCompletion;
   const now = deps.now || Date.now;
+  // App Check is optional and off unless APP_CHECK_MODE says otherwise (see appCheck.js).
+  const appCheck = deps.appCheck || (async () => ({ mode: 'off', result: 'skipped' }));
 
   return async function tutorHandler(req, res) {
     try {
@@ -73,6 +75,7 @@ function createTutorHandler(deps) {
         return sendJson(res, 405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { Allow: 'POST' });
       }
 
+      await appCheck(req, 'tutor');
       const user = await authenticate(req, verifyIdToken);
 
       const config = readConfig();
@@ -88,7 +91,7 @@ function createTutorHandler(deps) {
       try {
         limit = await consumeRateLimit(user.uid, { perMinute: config.perMinute, perDay: config.perDay }, now());
       } catch (e) {
-        console.error('[tutor] usage check failed (is Firestore enabled?):', e && e.message);
+        console.error('[tutor] usage check failed (is Firestore enabled?):', (e && (e.code || e.name)) || 'unknown'); // never the message
         throw new HttpError(503, 'usage_unavailable', "The AI Tutor can't check usage limits right now. Please try again later.");
       }
       if (!limit.allowed) {

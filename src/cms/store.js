@@ -1,5 +1,5 @@
 // Firestore access for the content system. Everything degrades to a clear error when Firebase is not configured.
-import { collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../components/Login/firebase';
 import { COLLECTIONS } from './model';
 
@@ -96,4 +96,23 @@ export async function createMany(name, items, user) {
   const batch = writeBatch(db);
   items.forEach((data) => batch.set(doc(collection(db, name)), { ...data, createdBy: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   await batch.commit();
+}
+
+/**
+ * Saves the Free / Paid classification and the monitoring switch of one course (built-in or added).
+ * `free` must be true or false; monitoring is only ever stored as 'on' for a paid course.
+ * A built-in course (Class 9, Class 10, NEET) has no document until now, so one is created with the
+ * course id as its document id and keeps its built-in title and description.
+ */
+export async function saveCourseClassification(course, { free, monitoring }, user) {
+  if (!db) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
+  if (typeof free !== 'boolean') throw new Error('free must be true or false');
+  const ref = doc(db, 'courses', course.id);
+  const values = { free, monitoring: free === false && monitoring === 'on' ? 'on' : 'off', updatedAt: serverTimestamp() };
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await updateDoc(ref, values);
+  } else {
+    await setDoc(ref, { title: course.title, description: '', order: course.order || 0, status: 'published', ...values, createdBy: user.uid, createdAt: serverTimestamp() });
+  }
 }

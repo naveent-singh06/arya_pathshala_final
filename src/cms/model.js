@@ -11,7 +11,8 @@ export const COLLECTIONS = ['courses', 'batches', 'teachers', 'subjects', 'chapt
 
 /** The three built-in courses plus any course the admin adds (a course id is used as the classId of its content). */
 export function allClasses(data) {
-  const extra = ((data && data.courses) || []).slice().sort(byOrder).map((c) => ({ id: c.id, title: c.title }));
+  // A built-in course may also have a document (it carries the Free / Paid and monitoring settings); list it once.
+  const extra = ((data && data.courses) || []).filter((c) => !CLASSES.some((b) => b.id === c.id)).sort(byOrder).map((c) => ({ id: c.id, title: c.title }));
   return [...CLASSES, ...extra];
 }
 

@@ -2,6 +2,15 @@ import { parseYouTube } from '../cms/youtube';
 import { parseDrive } from '../cms/drive';
 import { normalizeLink, PLATFORMS } from '../cms/links';
 import { DIFFICULTIES, RESOURCE_TYPES } from '../cms/model';
+import { normalizeSetting } from '../engagement/monitoring';
+
+// Monitoring choices for a batch or a lecture. They only matter for a course marked Paid.
+const INHERIT_OPTIONS = (parent) => [
+  { value: 'inherit', label: `Inherit (use the ${parent} setting)` },
+  { value: 'on', label: 'On: allow monitoring (paid courses only)' },
+  { value: 'off', label: 'Off: no monitoring' },
+];
+const MONITORING_HELP = 'Only used when the course is marked Paid and monitoring is switched on by an admin. A free course is never monitored, whatever is chosen here.';
 
 const httpsOrEmpty = (v) => {
   const t = String(v == null ? '' : v).trim();
@@ -89,6 +98,7 @@ export const MANAGERS = {
       { key: 'youtubeUrl', label: 'YouTube link', type: 'text', required: true, help: 'Paste a watch, youtu.be, live or embed link.' },
       { key: 'duration', label: 'Duration (optional)', type: 'text', help: 'For example 24:30' },
       { key: 'description', label: 'Description', type: 'textarea' },
+      { key: 'monitoring', label: 'Lecture monitoring', type: 'select', options: INHERIT_OPTIONS('batch'), help: MONITORING_HELP },
       { key: 'order', label: 'Lecture number / order', type: 'number', help: 'A topic can have any number of lectures. Lower numbers show first.' },
     ],
     build(form) {
@@ -101,7 +111,7 @@ export const MANAGERS = {
         errors,
         data: {
           ...scopeIds(form, 4), title: text(form.title), teacherName: text(form.teacherName), youtubeUrl: text(form.youtubeUrl),
-          youtubeVideoId: yt.ok ? yt.id : '', duration: text(form.duration), description: text(form.description), order: num(form.order) || 0,
+          youtubeVideoId: yt.ok ? yt.id : '', duration: text(form.duration), description: text(form.description), monitoring: normalizeSetting(form.monitoring), order: num(form.order) || 0,
         },
       };
     },
@@ -187,13 +197,22 @@ export const MANAGERS = {
     fields: [
       { key: 'title', label: 'Course name', type: 'text', required: true },
       { key: 'description', label: 'Description', type: 'textarea' },
+      { key: 'free', label: 'Free or paid', type: 'select', options: [{ value: '', label: 'Not classified yet (treated as free)' }, { value: 'free', label: 'Free: normal lectures only' }, { value: 'paid', label: 'Paid' }], help: 'Free courses never use the camera, face checks or attention monitoring. A course that is not classified is treated as free.' },
+      { key: 'monitoring', label: 'Monitoring', type: 'select', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (paid courses only)' }], help: 'Batches and lectures can override this, but only for a paid course.' },
       { key: 'order', label: 'Display order', type: 'number' },
     ],
     build(form) {
       const errors = {};
       if (!text(form.title)) errors.title = 'Course name is required.';
       else if (text(form.title).length > 120) errors.title = 'Keep the name under 120 characters.';
-      return { errors, data: { title: text(form.title), description: text(form.description), order: num(form.order) || 0 } };
+      const free = form.free === 'paid' ? false : form.free === 'free' ? true : undefined;
+      if (form.monitoring === 'on' && free !== false) errors.monitoring = 'Monitoring can only be switched on for a course marked Paid.';
+      const data = { title: text(form.title), description: text(form.description), monitoring: free === false && form.monitoring === 'on' ? 'on' : 'off', order: num(form.order) || 0 };
+      if (free !== undefined) data.free = free; // never write `undefined`; an unclassified course simply has no field
+      return { errors, data };
+    },
+    toForm(item) {
+      return { ...item, free: item.free === false ? 'paid' : item.free === true ? 'free' : '', monitoring: item.monitoring === 'on' ? 'on' : 'off', order: String(item.order || 0) };
     },
   },
   batches: {
@@ -206,6 +225,7 @@ export const MANAGERS = {
       { key: 'coverUrl', label: 'Cover image link (optional)', type: 'text', help: 'A https:// picture link.' },
       { key: 'subjectIds', label: 'Subjects in this batch', type: 'multi', from: 'subjects', help: 'Tick the subjects students of this batch study. Subjects are listed for the selected class.' },
       { key: 'teacherIds', label: 'Teachers', type: 'multi', from: 'teachers', help: 'Add teachers in the Teachers section first.' },
+      { key: 'monitoring', label: 'Batch monitoring', type: 'select', options: INHERIT_OPTIONS('course'), help: MONITORING_HELP },
       { key: 'order', label: 'Display order', type: 'number' },
     ],
     build(form) {
@@ -218,7 +238,7 @@ export const MANAGERS = {
         errors,
         data: {
           ...scopeIds(form, 1), name: text(form.name), description: text(form.description), session: text(form.session), duration: text(form.duration),
-          coverUrl: cover.ok ? cover.value : '', subjectIds: ids(form.subjectIds), teacherIds: ids(form.teacherIds), order: num(form.order) || 0,
+          coverUrl: cover.ok ? cover.value : '', subjectIds: ids(form.subjectIds), teacherIds: ids(form.teacherIds), monitoring: normalizeSetting(form.monitoring), order: num(form.order) || 0,
         },
       };
     },

@@ -6,6 +6,7 @@ import { Field, HierarchyPicker, ConfirmDialog, Notice, StatusBadge, Pager } fro
 import { useAdmin } from './AdminContext';
 import { createItem, createMany, updateItem, deleteItem, applyOrder, describeError } from '../cms/store';
 import { clearSocialCache } from '../cms/hooks';
+import { isPaidCourse } from '../engagement/monitoring';
 import { allClasses, byOrder, nextOrder, reorderPairs, difficultyLabel, DIFFICULTIES } from '../cms/model';
 import { parseYouTube, youTubeEmbedUrl } from '../cms/youtube';
 import { parseDrive, DRIVE_SHARING_HINT } from '../cms/drive';
@@ -106,7 +107,7 @@ function ManagerInner({ name, cfg }) {
     SCOPE_KEYS.slice(0, cfg.levels).forEach((k) => {
       scope[k] = filter[k] || '';
     });
-    setForm({ ...scope, order: String(nextOrder(siblings(scope))), difficulty: 'Easy', type: 'Chapter Notes', correctIndex: '0', set: 'practice', platform: '', active: true, subjectIds: [], teacherIds: [] });
+    setForm({ ...scope, order: String(nextOrder(siblings(scope))), difficulty: 'Easy', free: 'free', monitoring: 'inherit', type: 'Chapter Notes', correctIndex: '0', set: 'practice', platform: '', active: true, subjectIds: [], teacherIds: [] });
     setErrors({});
     setMsg(null);
     setEditing('new');
@@ -283,6 +284,9 @@ function ManagerInner({ name, cfg }) {
                   </Field>
                 );
               })}
+              {(name === 'batches' || name === 'lectures') && form.monitoring === 'on' && !isPaidCourse((data.courses || []).find((c) => c.id === form.classId)) && (
+                <Notice kind="info">This course is not marked Paid, so monitoring stays off for students. Classify the course under Free / paid &amp; monitoring first.</Notice>
+              )}
               {cfg.noStatus && (
                 <label className="adm-check"><input type="checkbox" checked={form.active !== false} onChange={(e) => setField('active', e.target.checked)} /> Active (show on the website)</label>
               )}
