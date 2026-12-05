@@ -43,7 +43,7 @@ export default function Home() {
               width="1400"
               height="788"
               alt="Smiling Arya Pathshala students in blue polo shirts giving a thumbs up in front of the Arya Pathshala board"
-              fetchpriority="high"
+              fetchPriority="high"
               decoding="async"
             />
           </figure>
