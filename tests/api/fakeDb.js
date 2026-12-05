@@ -1,0 +1,139 @@
+'use strict';
+
+// A small in-memory stand-in for the parts of Firestore (Admin SDK) the lecture-session API uses.
+class FakeDb {
+  constructor(seed = {}) {
+    this.data = new Map(Object.entries(seed)); // "collection/id" -> object
+    this.writes = [];
+    this.fail = null; // test hook: (op, path) => true makes that write throw, to simulate a failing database
+    this.afterRead = null; // test hook: async (path) => {} awaited AFTER the value was read and BEFORE it is returned: a write made there is missed by this read
+    this.beforeRead = null; // test hook: async (path) => {} awaited before every read, so a test can run another request in the MIDDLE of one
+    this.versions = new Map(); // path -> number, raised on every write: lets transactions detect a conflicting write, like Firestore
+  }
+  _bump(path) {
+    this.versions.set(path, (this.versions.get(path) || 0) + 1);
+  }
+  async _hook(path) {
+    if (this.beforeRead) await this.beforeRead(path);
+  }
+  _check(op, path) {
+    if (this.fail && this.fail(op, path)) throw new Error(`simulated failure: ${op} ${path}`);
+  }
+  _key(path) {
+    return path;
+  }
+  collection(name, prefix = '') {
+    const base = `${prefix}${name}`;
+    const db = this;
+    return {
+      doc(id) {
+        const path = `${base}/${id}`;
+        return {
+          path,
+          async get() {
+            await db._hook(path);
+            const v = db.data.get(path);
+            if (db.afterRead) await db.afterRead(path);
+            return { exists: v !== undefined, id, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))) };
+          },
+          async create(value) {
+            if (db.data.has(path)) throw new Error('already exists');
+            db._check('create', path);
+            db.writes.push(['create', path]);
+            db.data.set(path, JSON.parse(JSON.stringify(value)));
+            db._bump(path);
+          },
+          async set(value) {
+            db._check('set', path);
+            db.writes.push(['set', path]);
+            db.data.set(path, JSON.parse(JSON.stringify(value)));
+            db._bump(path);
+          },
+          async delete() {
+            db._check('delete', path);
+            db.writes.push(['delete', path]);
+            db.data.delete(path);
+            db._bump(path);
+          },
+          collection: (sub) => db.collection(sub, `${path}/`),
+        };
+      },
+      where(field, op, value) {
+        const filters = [[field, op, value]];
+        let max = Infinity;
+        const q = {
+          where(f, o, v) {
+            filters.push([f, o, v]);
+            return q;
+          },
+          limit(n) {
+            max = n;
+            return q;
+          },
+          async get() {
+            await db._hook(`${base}?query`);
+            const docs = [];
+            for (const [path, v] of db.data) {
+              if (!path.startsWith(`${base}/`) || path.slice(base.length + 1).includes('/')) continue;
+              if (filters.every(([f, , val]) => v[f] === val)) docs.push({ id: path.slice(base.length + 1), data: () => JSON.parse(JSON.stringify(v)) });
+              if (docs.length >= max) break;
+            }
+            return { docs };
+          },
+        };
+        return q;
+      },
+      async get() {
+        await db._hook(`${base}?query`);
+        const docs = [];
+        for (const [path, v] of db.data) {
+          if (path.startsWith(`${base}/`) && !path.slice(base.length + 1).includes('/')) docs.push({ id: path.slice(base.length + 1), data: () => JSON.parse(JSON.stringify(v)) });
+        }
+        return { docs };
+      },
+    };
+  }
+  /**
+   * Optimistic transactions like Firestore's: writes are buffered, and at commit every document READ is checked; if any was
+   * written by someone else in the meantime the attempt is thrown away and the function runs again (up to 5 times).
+   * Queries are not tracked. This is still one process, so it models conflicts between interleaved requests, not a real server.
+   */
+  async runTransaction(fn) {
+    const db = this;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const reads = new Map();
+      const buffer = [];
+      const tx = {
+        async get(ref) {
+          if (ref.path && !ref.where) reads.set(ref.path, db.versions.get(ref.path) || 0);
+          return ref.get();
+        },
+        update(ref, values) { buffer.push(['update', ref.path, values]); },
+        set(ref, values) { buffer.push(['set', ref.path, values]); },
+        create(ref, values) { buffer.push(['create', ref.path, values]); },
+        delete(ref) { buffer.push(['delete', ref.path]); },
+      };
+      const result = await fn(tx);
+      let conflict = false;
+      for (const [path, v] of reads) if ((db.versions.get(path) || 0) !== v) conflict = true;
+      if (conflict) continue;
+      // Commit: validate first, then apply, so a failed transaction changes nothing.
+      const view = new Map(db.data);
+      for (const [op, path, values] of buffer) {
+        if (op === 'update' && !view.has(path)) throw new Error('no document to update');
+        if (op === 'create' && view.has(path)) throw new Error('already exists');
+        db._check(op, path);
+        if (op === 'delete') view.delete(path);
+        else if (op === 'update') view.set(path, { ...view.get(path), ...values });
+        else view.set(path, JSON.parse(JSON.stringify(values)));
+      }
+      for (const [op, path] of buffer) db.writes.push([op, path]);
+      db.data = view;
+      for (const [, path] of buffer) db._bump(path);
+      return result;
+    }
+    throw new Error('transaction kept conflicting');
+  }
+}
+
+module.exports = { FakeDb };

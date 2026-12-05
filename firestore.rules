@@ -1,0 +1,333 @@
+rules_version = '2';
+
+// ARYA PATHSHALA - Firestore security rules (Phase 1)
+//
+// users/{uid}/chats/{chatId}                  -> AI Tutor chats (owner only)
+// users/{uid}/chats/{chatId}/messages/{msgId} -> messages of a chat (owner only)
+// tutorUsage/{uid}                            -> rate-limit counters, written ONLY by the
+//                                                server (Firebase Admin bypasses these rules)
+// courses, batches, teachers, subjects, chapters, topics, lectures, resources, dpps, questions,
+// socialLinks                                 -> learning content managed from /admin/content.
+//                                                Only admins write; students read published items.
+// lectureSessions/{id}                        -> watch-time sessions, written ONLY by the server; owner read only
+// consents/{uid_courseId}, auditEvents/{id}    -> consent records (owner read only) / audit log (no browser access), written ONLY by the server
+// engagementSessions/{id}                      -> camera tracking time counters, written ONLY by the server; owner read only
+// activeEngagement, engagementWindows, engagementSnapshots, engagementErasures, engagementMeta -> server only; no browser access at all
+// users/{uid}/hubProgress, hubNotes, enrollments -> a student's own progress, personal notes, joined batches
+// Admin = the Firebase Auth custom claim `admin: true` (set by scripts/set-admin-claim.js).
+// It is part of the signed ID token, so it cannot be edited from the browser or a profile.
+// Everything else is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validChatSubject(v) {
+      return v in ['general', 'mathematics', 'physics', 'chemistry', 'biology', 'english', 'computer-science'];
+    }
+
+    function validLevel(v) {
+      return v in ['auto', '9', '10', '11', '12', 'neet', 'jee'];
+    }
+
+    function validLanguage(v) {
+      return v in ['auto', 'english', 'hindi', 'hinglish'];
+    }
+
+    function validChatCreate(d) {
+      return d.keys().hasOnly(['title', 'subject', 'classLevel', 'language', 'preview', 'searchText', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['title', 'subject', 'classLevel', 'language', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 100
+        && validChatSubject(d.subject)
+        && validLevel(d.classLevel)
+        && validLanguage(d.language)
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function validChatUpdate(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['subject', 'classLevel', 'language', 'preview', 'searchText', 'updatedAt'])
+        && validChatSubject(after.subject)
+        && validLevel(after.classLevel)
+        && validLanguage(after.language)
+        && (!('preview' in after) || (after.preview is string && after.preview.size() <= 300))
+        && (!('searchText' in after) || (after.searchText is string && after.searchText.size() <= 3000))
+        && after.updatedAt == request.time;
+    }
+
+    function validMessage(d) {
+      return d.keys().hasOnly(['role', 'content', 'createdAt'])
+        && d.role in ['user', 'assistant']
+        && d.content is string && d.content.size() > 0 && d.content.size() <= 40000
+        && d.createdAt == request.time;
+    }
+
+    match /users/{uid}/chats/{chatId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validChatCreate(request.resource.data);
+      allow update: if isOwner(uid) && validChatUpdate(resource.data, request.resource.data);
+
+      match /messages/{messageId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validMessage(request.resource.data);
+        allow update: if false;
+      }
+    }
+
+    // ---------- Admin content management ----------
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+    function signedIn() {
+      return request.auth != null;
+    }
+    function okStatus(d) {
+      return d.status in ['draft', 'published', 'unpublished'];
+    }
+    function okText(d, key, max) {
+      return d[key] is string && d[key].size() > 0 && d[key].size() <= max;
+    }
+    function optText(d, key, max) {
+      return !(key in d) || (d[key] is string && d[key].size() <= max);
+    }
+    function okOrder(d) {
+      return d.order is number && d.order >= 0 && d.order < 100000;
+    }
+    function okClass(d) {
+      // class-9, class-10, neet, or the id of a course an admin created.
+      return d.classId is string && d.classId.size() > 0 && d.classId.size() <= 100;
+    }
+    function okLevel(d) {
+      // Older content used Basic/Intermediate/Advanced.
+      return d.difficulty in ['Easy', 'Medium', 'Hard', 'Basic', 'Intermediate', 'Advanced'];
+    }
+    function optUrl(d, key) {
+      return !(key in d) || d[key] == '' || (d[key] is string && d[key].matches('^https://.*') && d[key].size() <= 600);
+    }
+    function optIds(d, key) {
+      return !(key in d) || (d[key] is list && d[key].size() <= 100);
+    }
+
+    function validSubject(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'name', 120) && optText(d, 'description', 2000) && optUrl(d, 'imageUrl');
+    }
+    function validChapter(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'subjectId', 100)
+        && optText(d, 'description', 2000);
+    }
+    function validTopic(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'chapterId', 100)
+        && okText(d, 'subjectId', 100) && okLevel(d) && optText(d, 'description', 2000);
+    }
+    function courseDoc(classId) {
+      return get(/databases/$(database)/documents/courses/$(classId)).data;
+    }
+    function courseAllowsMonitoring(classId) {
+      // The parent course must exist, be published and be EXPLICITLY paid (free == false). A missing course,
+      // a draft or unpublished course, a missing `free` field, `true` or any non-boolean all mean FREE.
+      // Firestore rules cannot update children when a course changes later, so the server and the browser
+      // apply the same rule again whenever a lecture is played; a stale "on" is inert.
+      return exists(/databases/$(database)/documents/courses/$(classId))
+        && courseDoc(classId).get('status', '') == 'published'
+        && courseDoc(classId).get('free', true) == false;
+    }
+    function optSetting(d) {
+      // Batch and lecture monitoring: inherit from the level above, or force off, or force on. "on" is only
+      // accepted when the parent course (d.classId, already validated by okClass) is a published, paid course.
+      // "inherit" and "off" never switch anything on, so they are always allowed.
+      return !('monitoring' in d)
+        || d.monitoring in ['inherit', 'off']
+        || (d.monitoring == 'on' && courseAllowsMonitoring(d.classId));
+    }
+    function validLecture(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'topicId', 100)
+        && d.youtubeVideoId is string && d.youtubeVideoId.matches('^[A-Za-z0-9_-]{11}$')
+        && optText(d, 'teacherName', 120) && optText(d, 'description', 4000) && optText(d, 'duration', 30)
+        && optSetting(d);
+    }
+    function validResource(d) {
+      // A resource carries at least one link: a Google Drive file, any https link (PDF, page), or an
+      // in-app quiz route such as /tests or /tests/<id>.
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'topicId', 100)
+        && (!('driveUrl' in d) || d.driveUrl == '' || (d.driveUrl is string && d.driveUrl.matches('^https://(drive|docs)\\.google\\.com/.*') && d.driveUrl.size() <= 600))
+        && optUrl(d, 'externalUrl')
+        && (!('route' in d) || d.route == '' || (d.route is string && d.route.matches('^/tests(/[A-Za-z0-9_-]+)?$')))
+        && ((('driveUrl' in d) && d.driveUrl != '') || (('externalUrl' in d) && d.externalUrl != '') || (('route' in d) && d.route != ''))
+        && optText(d, 'description', 2000);
+    }
+    function validQuestion(d) {
+      return okStatus(d) && okClass(d) && okText(d, 'question', 2000) && okText(d, 'topicId', 100)
+        && d.options is list && d.options.size() == 4 && d.correctIndex is int && d.correctIndex >= 0 && d.correctIndex < 4
+        && okLevel(d) && optText(d, 'explanation', 4000);
+    }
+
+    function validCourse(d) {
+      // `free` is a boolean an admin sets on purpose. A missing value means FREE. Course monitoring is
+      // 'on' or 'off', and 'on' is only allowed when the course is explicitly paid (free == false).
+      return okStatus(d) && okOrder(d) && okText(d, 'title', 120) && optText(d, 'description', 2000)
+        && (!('free' in d) || d.free is bool)
+        && (!('monitoring' in d) || d.monitoring in ['on', 'off'])
+        && (d.get('monitoring', 'off') != 'on' || d.get('free', true) == false);
+    }
+    function validBatch(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'name', 120) && optText(d, 'description', 2000)
+        && optText(d, 'session', 40) && optText(d, 'duration', 60) && optUrl(d, 'coverUrl')
+        && optIds(d, 'subjectIds') && optIds(d, 'teacherIds') && optSetting(d);
+    }
+    function validTeacher(d) {
+      return okStatus(d) && okOrder(d) && okText(d, 'name', 120) && optText(d, 'subjects', 200) && optText(d, 'bio', 2000) && optUrl(d, 'photoUrl');
+    }
+    function validDpp(d) {
+      return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'chapterId', 100)
+        && optText(d, 'topicId', 100) && optText(d, 'instructions', 4000) && optText(d, 'dueDate', 10)
+        && optUrl(d, 'externalUrl')
+        && (!('driveUrl' in d) || d.driveUrl == '' || (d.driveUrl is string && d.driveUrl.matches('^https://(drive|docs)\\.google\\.com/.*') && d.driveUrl.size() <= 600))
+        && ((d.get('driveUrl', '') != '') || (d.get('externalUrl', '') != ''));
+    }
+
+    match /courses/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validCourse(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /batches/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validBatch(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /teachers/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validTeacher(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /dpps/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validDpp(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /subjects/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validSubject(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /chapters/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validChapter(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /topics/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validTopic(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /lectures/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validLecture(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /resources/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validResource(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /questions/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && validQuestion(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Footer / contact links are public, but only while active.
+    match /socialLinks/{id} {
+      allow read: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin()
+        && request.resource.data.platform in ['youtube', 'instagram', 'telegram', 'whatsapp', 'email', 'support']
+        && okText(request.resource.data, 'url', 500)
+        && request.resource.data.active is bool
+        && optText(request.resource.data, 'label', 100) && optText(request.resource.data, 'description', 500)
+        && request.resource.data.order is number;
+      allow delete: if isAdmin();
+    }
+
+    // A student's own study progress and personal notes.
+    match /users/{uid}/hubProgress/{topicId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['completed', 'bookmarked', 'lastVisited', 'title', 'attempts', 'lastScore', 'lastTotal', 'dppAttempts', 'dppLastScore', 'dppLastTotal', 'lastStudiedAt'])
+        && (!('title' in request.resource.data) || request.resource.data.title.size() <= 200);
+    }
+    match /users/{uid}/hubNotes/{topicId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && request.resource.data.text is string && request.resource.data.text.size() <= 8000;
+    }
+
+    // The batches a student joined (their own record only).
+    match /users/{uid}/enrollments/{batchId} {
+      allow read, delete: if isOwner(uid);
+      // Enrollment decides which batch settings apply to a student, so it must point at a real, published batch
+      // of the course it names (a made-up batch id, a draft batch or another course's batch is refused).
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['classId', 'enrolledAt'])
+        && request.resource.data.classId is string && request.resource.data.classId.size() <= 100
+        && exists(/databases/$(database)/documents/batches/$(batchId))
+        && get(/databases/$(database)/documents/batches/$(batchId)).data.get('status', '') == 'published'
+        && get(/databases/$(database)/documents/batches/$(batchId)).data.get('classId', '') == request.resource.data.classId;
+    }
+
+    // Lecture sessions are written ONLY by /api/lecture-session (Firebase Admin bypasses these rules), which
+    // checks the token, the content and the monitoring setting. A student may read only their own sessions;
+    // an admin has no direct browser read (no audited admin API exists for it yet). Nobody can write from a browser,
+    // so watch time and monitoring cannot be forged.
+    match /lectureSessions/{sessionId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Consent records and audit events are written ONLY by /api/consent (Firebase Admin bypasses these rules).
+    // A student may read their own consent record; only an admin may read the audit log. No browser can write
+    // either collection, so consent, revocation and the audit trail cannot be forged or erased from a page.
+    // An admin has NO direct browser read of either: admins use /api/consent, which needs a reason, records who looked
+    // and fails closed. A direct admin read would skip that record.
+    match /consents/{consentId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Camera tracking sessions (time counters only, never images). Written ONLY by /api/engagement (Admin SDK).
+    // A student may read their own. An admin can NOT read them from a browser: admins see only the aggregate snapshot, which
+    // /api/engagement serves. No browser can write, edit or delete them.
+    match /engagementSessions/{sessionId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Server-only bookkeeping for camera tracking: nothing here is readable or writable from any browser, admin included.
+    match /activeEngagement/{id} {
+      allow read, write: if false;
+    }
+    match /engagementWindows/{lectureId} {
+      allow read, write: if false;
+    }
+    match /engagementSnapshots/{lectureId} {
+      allow read, write: if false;
+    }
+    match /engagementErasures/{uid} {
+      allow read, write: if false;
+    }
+    // The erasure epoch counter (server only). A browser must never read or change it.
+    match /engagementMeta/{id} {
+      allow read, write: if false;
+    }
+
+    match /auditEvents/{eventId} {
+      allow read, create, update, delete: if false; // nobody in a browser, admin included; admins use the audited /api/consent
+    }
+
+    // Default: deny everything else (including tutorUsage from the browser).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
