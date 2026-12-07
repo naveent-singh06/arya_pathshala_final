@@ -241,7 +241,7 @@ test('save: watch time grows, never shrinks, and cannot exceed the time that has
   const { call, clock } = setup();
   const { sessionId } = (await start(call, 'L9')).body;
   clock.t += 30000;
-  assert.deepEqual(await call({ action: 'save', sessionId, watchedSeconds: 25, positionSeconds: 40 }), { status: 200, body: { ok: true, status: 'active', watchedSeconds: 25, positionSeconds: 40 } });
+  assert.deepEqual(await call({ action: 'save', sessionId, watchedSeconds: 25, positionSeconds: 40 }), { status: 200, body: { ok: true, status: 'active', watchedSeconds: 25, positionSeconds: 40, progress: { completed: false, percent: null } } });
   clock.t += 5000;
   const older = await call({ action: 'save', sessionId, watchedSeconds: 10, positionSeconds: 12 }); // a late, older save
   assert.equal(older.body.watchedSeconds, 25);
@@ -293,7 +293,7 @@ test('end: finalises once, repeating it changes nothing, and saving afterwards i
   const { sessionId } = (await start(call, 'L9')).body;
   clock.t += 20000;
   const first = await call({ action: 'end', sessionId, reason: 'finished', watchedSeconds: 18, positionSeconds: 20 });
-  assert.deepEqual(first.body, { ok: true, status: 'ended', watchedSeconds: 18, positionSeconds: 20 });
+  assert.deepEqual(first.body, { ok: true, status: 'ended', watchedSeconds: 18, positionSeconds: 20, progress: { completed: false, percent: null } });
   const endedAt = db.data.get(`lectureSessions/${sessionId}`).endedAtMs;
   clock.t += 50000;
   const again = await call({ action: 'end', sessionId, reason: 'left', watchedSeconds: 40, positionSeconds: 50 });

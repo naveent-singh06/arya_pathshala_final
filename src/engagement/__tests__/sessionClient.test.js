@@ -91,3 +91,28 @@ test('a 409 or 404 on save closes the session so it is not retried forever', asy
   await controller.save();
   expect(calls.filter((c) => c.body.action === 'save')).toHaveLength(1);
 });
+
+test('save and end carry the parts really played, and NEVER a browser-reported lecture length', async () => {
+  const timer = createWatchTimer();
+  const calls = [];
+  const fetchImpl = jest.fn((url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    return reply(200, body.action === 'start' ? { sessionId: 'c'.repeat(32), progress: { resumePositionSeconds: 42, completed: false, percent: 7, durationSeconds: 600, completionAvailable: true } } : { ok: true });
+  });
+  // Even a caller that still passes a duration getter (an old integration) cannot get a length to the server.
+  const controller = createSessionController({ lectureId: 'L1', getToken: () => Promise.resolve('tok'), timer, getDuration: () => 5, fetchImpl });
+  await controller.start();
+  expect(controller.progress()).toEqual({ resumePositionSeconds: 42, completed: false, percent: 7, durationSeconds: 600, completionAvailable: true });
+  timer.play(0, 0);
+  timer.tick(4000, 4);
+  await controller.save();
+  expect(calls[1]).toMatchObject({ action: 'save', watchedSeconds: 4, coveredRanges: [[0, 4]] });
+  timer.tick(8000, 8);
+  await controller.end('left');
+  expect(calls[2]).toMatchObject({ action: 'end', coveredRanges: [[0, 8]] });
+  for (const c of calls) {
+    expect(c.durationSeconds).toBeUndefined();
+    expect(JSON.stringify(c)).not.toMatch(/duration/i);
+  }
+});

@@ -27,6 +27,7 @@ export function PlainPlayer({ lecture }) {
 export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTubeApi, makeController = createSessionController, makeTimer = createWatchTimer, now = Date.now, onPlayback }) {
   const holder = useRef(null);
   const [fallback, setFallback] = useState(false);
+  const [resumedAt, setResumedAt] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,7 +64,15 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
           height: '100%',
           events: {
             onReady: () => {
-              controller.start();
+              // Resume where the server last saw this student really playing (never for a finished lecture).
+              Promise.resolve(controller.start()).then(() => {
+                if (cancelled || !player) return;
+                const p = typeof controller.progress === 'function' ? controller.progress() : null;
+                const at = p && Number(p.resumePositionSeconds);
+                if (at > 5 && !p.completed && typeof player.seekTo === 'function') {
+                  try { player.seekTo(at, true); setResumedAt(Math.round(at)); } catch (e) { /* playback simply starts at 0:00 */ }
+                }
+              }).catch(() => {});
             },
             onStateChange: (e) => {
               const at = now();
@@ -112,5 +121,11 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
   }, [lecture.id, lecture.youtubeVideoId]);
 
   if (fallback) return <PlainPlayer lecture={lecture} />;
-  return <div className="ap-video" ref={holder} aria-label={lecture.title} />;
+  const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+  return (
+    <>
+      <div className="ap-video" ref={holder} aria-label={lecture.title} />
+      {resumedAt !== null && <p className="ap-muted" role="status">Resumed from {mmss(resumedAt)}, where you left off.</p>}
+    </>
+  );
 }

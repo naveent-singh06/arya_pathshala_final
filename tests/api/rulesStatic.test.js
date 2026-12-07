@@ -115,3 +115,10 @@ test('RETENTION_ENGAGEMENT_DAYS is empty in .env.example (retention period pendi
   const env = fs.readFileSync(path.join(__dirname, '../../.env.example'), 'utf8');
   assert.match(env, /^RETENTION_ENGAGEMENT_DAYS=$/m);
 });
+
+test('lectureProgress: only the owner may read, admins have no direct read, and no client may write (completion cannot be forged)', () => {
+  const b = block(/match \/lectureProgress\/\{progressId\} \{[\s\S]*?\n    \}/);
+  assert.match(b, /allow read: if signedIn\(\) && resource\.data\.uid == request\.auth\.uid;/);
+  assert.doesNotMatch(b, /isAdmin/);
+  assert.match(b, /allow create, update, delete: if false;/);
+});

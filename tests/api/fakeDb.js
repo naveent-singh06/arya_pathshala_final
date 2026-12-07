@@ -83,6 +83,10 @@ class FakeDb {
         };
         return q;
       },
+      limit(n) {
+        const self = this;
+        return { async get() { const r = await self.get(); return { docs: r.docs.slice(0, n) }; } };
+      },
       async get() {
         await db._hook(`${base}?query`);
         const docs = [];

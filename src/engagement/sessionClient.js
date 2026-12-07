@@ -12,6 +12,12 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
   let startPromise = null;
   let lastSaved = -1;
   let monitoring = null;
+  let progress = null; // { resumePositionSeconds, completed, percent, durationSeconds, completionAvailable } from the server
+
+  /** The evidence sent with every save: the parts of the video really played. The lecture length is NOT sent: the server only believes the admin-entered Duration. */
+  function evidence() {
+    return { coveredRanges: typeof timer.coverage === 'function' ? timer.coverage() : [] };
+  }
 
   async function post(payload, { keepalive = false } = {}) {
     try {
@@ -43,6 +49,7 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
       if (r.ok && r.body && r.body.sessionId) {
         sessionId = r.body.sessionId;
         monitoring = r.body.monitoring || null;
+        progress = r.body.progress || null;
         phase = 'active';
       } else {
         phase = 'unavailable';
@@ -56,7 +63,7 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
     if (phase !== 'active' || !sessionId) return false;
     const watched = timer.seconds();
     if (watched === lastSaved) return true; // nothing new
-    const r = await post({ action: 'save', sessionId, watchedSeconds: watched, positionSeconds: timer.position() });
+    const r = await post({ action: 'save', sessionId, watchedSeconds: watched, positionSeconds: timer.position(), ...evidence() });
     if (r.ok) lastSaved = watched;
     else if ([404, 409].includes(r.status)) phase = 'closed';
     return r.ok;
@@ -71,9 +78,9 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
       return false;
     }
     phase = 'closed';
-    const r = await post({ action: 'end', sessionId, reason, watchedSeconds: timer.seconds(), positionSeconds: timer.position() }, { keepalive });
+    const r = await post({ action: 'end', sessionId, reason, watchedSeconds: timer.seconds(), positionSeconds: timer.position(), ...evidence() }, { keepalive });
     return r.ok;
   }
 
-  return { start, save, end, phase: () => phase, sessionId: () => sessionId, monitoring: () => monitoring };
+  return { start, save, end, phase: () => phase, sessionId: () => sessionId, monitoring: () => monitoring, progress: () => progress };
 }

@@ -110,3 +110,47 @@ test('if the YouTube API cannot load, the ordinary embed plays instead', async (
   expect(frame.getAttribute('src')).toContain('/embed/dQw4w9WgXcQ');
   expect(h.made.players).toHaveLength(0);
 });
+
+describe('resume watching', () => {
+  const resumeHarness = (progress) => {
+    const h = harness();
+    h.props.makeController = jest.fn((args) => {
+      const c = { args, start: jest.fn(() => Promise.resolve('active')), save: jest.fn(), end: jest.fn(), progress: () => progress };
+      h.made.controllers.push(c);
+      return c;
+    });
+    return h;
+  };
+  const ready = async (h) => {
+    render(<TrackedPlayer lecture={lecture} {...h.props} />);
+    await waitFor(() => expect(h.made.players).toHaveLength(1));
+    h.made.players[0].seekTo = jest.fn();
+    await act(async () => { h.made.players[0].opts.events.onReady(); });
+    return h.made.players[0];
+  };
+
+  test('seeks to the saved position and says so', async () => {
+    const p = await ready(resumeHarness({ resumePositionSeconds: 125, completed: false }));
+    await waitFor(() => expect(p.seekTo).toHaveBeenCalledWith(125, true));
+    expect(screen.getByRole('status')).toHaveTextContent('Resumed from 2:05');
+  });
+
+  test('does not seek for a new lecture, a tiny position or a completed lecture', async () => {
+    for (const progress of [null, { resumePositionSeconds: 0, completed: false }, { resumePositionSeconds: 3, completed: false }, { resumePositionSeconds: 300, completed: true }]) {
+      const { unmount } = render(<div />);
+      const h = resumeHarness(progress);
+      const p = await ready(h);
+      await Promise.resolve();
+      expect(p.seekTo).not.toHaveBeenCalled();
+      unmount();
+      document.body.innerHTML = '';
+    }
+  });
+
+  test('never hands the session controller a way to report the lecture length', async () => {
+    const h = resumeHarness(null);
+    h.made.players.length = 0;
+    await ready(h);
+    expect(Object.keys(h.made.controllers[0].args).sort()).toEqual(['getToken', 'lectureId', 'timer']);
+  });
+});

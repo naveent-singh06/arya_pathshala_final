@@ -20,8 +20,20 @@ const crypto = require('node:crypto');
 const { authenticate } = require('./auth');
 const { HttpError } = require('./errors');
 const { candidateBatches, resolveMonitoring } = require('./monitoring');
+const { requireAdmin } = require('./requireAdmin');
+const cov = require('./watchCoverage');
 
 const COLLECTION = 'lectureSessions';
+// One server-written document per student and lecture: verified coverage, completion and the resume position.
+// Browsers can read their OWN document (firestore.rules) and can never write it.
+const PROGRESS_COLLECTION = 'lectureProgress';
+const progressId = (uid, lectureId) => `${uid}_${lectureId}`;
+const MAX_PROGRESS_ROWS = 200;
+// Credit for newly covered video can never outrun real time: at most 2x playback speed since the last credit
+// (or since the session began), plus a few seconds of timer jitter. This holds across ALL of a student's sessions
+// for a lecture, so opening several tabs or sessions at once cannot add up to more than the clock allows.
+const CREDIT_SLACK_SECONDS = 3;
+const COVER_SLACK_SECONDS = 5;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const SESSION_ID_RE = /^[a-f0-9]{32}$/;
 
@@ -81,6 +93,16 @@ function readSeconds(body, key, max) {
   const v = body[key];
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > max) throw bad(`${key} must be a number between 0 and ${max}.`);
   return Math.round(v * 10) / 10;
+}
+
+/** A short plain-text reason for opening individual student records. Kept in the audit log; it must not contain personal details. */
+function readReason(body) {
+  const r = body.reason;
+  if (typeof r !== 'string') throw bad('reason is required.');
+  const t = r.trim();
+  if (t.length < 3 || t.length > 200) throw bad('reason must be 3 to 200 characters.');
+  if (/[\u0000-\u001f\u007f]/.test(t)) throw bad('reason must be plain text.');
+  return t;
 }
 
 const published = (snap) => !!(snap && snap.exists && snap.data() && snap.data().status === 'published');
@@ -167,11 +189,64 @@ function checkMonitoringRequest(body, context) {
 
 const publicState = (s) => ({ ok: true, status: s.status, watchedSeconds: s.watchedSeconds, positionSeconds: s.positionSeconds });
 
+/**
+ * The durable per-lecture record. Pure: everything it believes comes from the server's own session record, the
+ * lecture's admin-entered Duration, and evidence already checked against the clock.
+ *  - COMPLETE needs a valid admin Duration. Without one, progress and the resume position are saved, but the lecture
+ *    can never be completed (completionStatus 'duration_not_configured').
+ *  - COMPLETE also needs the union of the parts really played to cover 90% of that Duration, plus as much credited
+ *    watch time. Seeking to the end or replaying one minute many times never gets there. Never taken back.
+ *  - New coverage and watch time are credited at most at 2x real time since the last credit (or the session start),
+ *    across every session of that student and lecture. Coverage that outruns the clock is ignored, not stored.
+ */
+function nextProgress({ prev, session, user, watchedDelta, coveredIn, adminDuration, position, t }) {
+  const duration = adminDuration || 0;
+  const baselineMs = Math.max((prev && prev.lastCreditAtMs) || 0, session.startedAtMs || 0);
+  const allowance = Math.max(0, ((t - baselineMs) / 1000) * MAX_PLAYBACK_RATE) + CREDIT_SLACK_SECONDS;
+
+  const prevRanges = prev && Array.isArray(prev.ranges) ? prev.ranges : [];
+  const merged = cov.mergeRanges([...prevRanges, ...coveredIn]);
+  const growth = cov.totalLength(merged) - cov.totalLength(prevRanges);
+  const coverageOk = merged.length <= cov.MAX_STORED_RANGES && growth <= Math.min(allowance, Math.max(0, watchedDelta) + COVER_SLACK_SECONDS);
+  const ranges = coverageOk ? merged : prevRanges;
+
+  const watchedCredit = Math.min(Math.max(0, watchedDelta), allowance);
+  const watchedSecondsTotal = Math.min(MAX_SECONDS * 20, Math.round(((prev ? prev.watchedSecondsTotal || 0 : 0) + watchedCredit) * 10) / 10);
+  const coveredSeconds = duration > 0 ? cov.totalLength(cov.clipRanges(ranges, duration)) : 0;
+
+  const wasCompleted = !!(prev && prev.completed);
+  const completed = wasCompleted || (duration > 0 && cov.isComplete(coveredSeconds, watchedSecondsTotal, duration));
+  const resume = duration > 0 ? Math.min(Math.max(0, position), Math.max(0, duration - 5)) : Math.max(0, position);
+  return {
+    uid: user.uid, // from the verified token
+    lectureId: session.lectureId,
+    courseId: session.courseId,
+    subjectId: session.subjectId || null,
+    chapterId: session.chapterId || null,
+    topicId: session.topicId || null,
+    durationSeconds: duration || null, // the admin's value at the time of this save; never from the browser
+    ranges,
+    coveredSeconds,
+    percent: duration > 0 ? cov.percentOf(coveredSeconds, duration) : null,
+    watchedSecondsTotal,
+    completed,
+    completionStatus: completed ? 'completed' : duration > 0 ? 'in_progress' : 'duration_not_configured',
+    completedAtMs: completed ? (prev && prev.completedAtMs) || t : null,
+    resumePositionSeconds: completed ? 0 : resume,
+    firstWatchedAtMs: (prev && prev.firstWatchedAtMs) || t,
+    lastWatchedAtMs: t,
+    lastCreditAtMs: t,
+    coverageRejections: ((prev && prev.coverageRejections) || 0) + (coverageOk ? 0 : 1),
+    updatedAtMs: t,
+  };
+}
+
 function createLectureSessionHandler(deps) {
   const { verifyIdToken, db } = deps;
   const now = deps.now || Date.now;
   const appCheck = deps.appCheck || (async () => ({ mode: 'off', result: 'skipped' }));
   const randomId = deps.randomId || (() => crypto.randomBytes(16).toString('hex'));
+  const auditId = deps.auditId || (() => crypto.randomBytes(16).toString('hex'));
   const limiter = createLimiter(now);
 
   async function start(user, body) {
@@ -206,7 +281,23 @@ function createLectureSessionHandler(deps) {
       saveCount: 0,
     };
     await db.collection(COLLECTION).doc(sessionId).create(session);
-    return { sessionId, startedAtMs: t, monitoring: context.monitoring };
+    const pSnap = await db.collection(PROGRESS_COLLECTION).doc(progressId(user.uid, lectureId)).get();
+    const p = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
+    // The length comes ONLY from the lecture document (admin-entered). No browser value is ever used for it.
+    const adminDuration = cov.parseDurationText(context.lecture.duration);
+    return {
+      sessionId,
+      startedAtMs: t,
+      monitoring: context.monitoring,
+      // Where to resume (0 for a completed or new lecture) and how far the student really got.
+      progress: {
+        resumePositionSeconds: p && !p.completed ? p.resumePositionSeconds || 0 : 0,
+        completed: !!(p && p.completed),
+        percent: adminDuration ? (p ? cov.percentOf(cov.totalLength(cov.clipRanges(p.ranges || [], adminDuration)), adminDuration) : 0) : null,
+        durationSeconds: adminDuration,
+        completionAvailable: !!adminDuration,
+      },
+    };
   }
 
   async function update(user, body, ending) {
@@ -214,6 +305,14 @@ function createLectureSessionHandler(deps) {
     if (typeof sessionId !== 'string' || !SESSION_ID_RE.test(sessionId)) throw bad('sessionId is not valid.');
     const watched = readSeconds(body, 'watchedSeconds', MAX_SECONDS);
     const position = readSeconds(body, 'positionSeconds', MAX_SECONDS);
+    // Optional progress evidence: the parts of the video really played, and the player's own length.
+    const rawRanges = cov.readRanges(body.coveredRanges, MAX_SECONDS);
+    if (rawRanges === null) throw bad('coveredRanges is not valid.');
+    const coveredIn = cov.mergeRanges(rawRanges); // repeated or overlapping pieces count once
+    if (cov.totalLength(coveredIn) > watched + SLACK_SECONDS + coveredIn.length * 0.2) throw bad('coveredRanges is longer than the watch time.');
+    // A browser-reported length is accepted as a field only so old clients keep working. It is NEVER used: the lecture's
+    // own admin-entered Duration is the only length the server believes.
+    if (body.durationSeconds !== undefined && (typeof body.durationSeconds !== 'number' || !Number.isFinite(body.durationSeconds))) throw bad('durationSeconds is not valid.');
     let reason = null;
     if (ending) {
       reason = body.reason === undefined ? 'left' : body.reason;
@@ -229,10 +328,12 @@ function createLectureSessionHandler(deps) {
     const first = await ref.get();
     if (!first.exists || first.data().uid !== user.uid) throw new HttpError(404, 'session_not_found', 'This lecture session was not found.');
     let revoked = false;
+    let adminDuration = null;
     if (first.data().status !== 'ended') {
       try {
         const ctx = await loadLectureContext(db, user.uid, first.data().lectureId, { withBatches: false });
         revoked = ctx.monitoring.free === true;
+        adminDuration = cov.parseDurationText(ctx.lecture.duration);
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 404) throw err; // a real fault stays a 500
         revoked = true; // the lecture, its parents or its course are no longer published
@@ -245,6 +346,8 @@ function createLectureSessionHandler(deps) {
       // Someone else's session looks exactly like a missing one.
       if (!snap.exists || snap.data().uid !== user.uid) throw new HttpError(404, 'session_not_found', 'This lecture session was not found.');
       const s = snap.data();
+      const pRef = db.collection(PROGRESS_COLLECTION).doc(progressId(user.uid, s.lectureId));
+      const pSnap = await tx.get(pRef); // every read happens before any write
       if (s.status === 'ended') {
         if (ending) return publicState(s); // finishing twice changes nothing
         throw new HttpError(409, 'session_ended', 'This lecture session has already ended.');
@@ -265,20 +368,122 @@ function createLectureSessionHandler(deps) {
       };
       if (ending) Object.assign(next, { status: 'ended', endedAtMs: t, endReason: reason });
       tx.update(ref, next);
-      return publicState({ ...s, ...next });
+      let progress = null;
+      if (!(ending && revoked)) {
+        const prev = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
+        const doc = nextProgress({ prev, session: s, user, watchedDelta: next.watchedSeconds - s.watchedSeconds, coveredIn, adminDuration, position, t });
+        tx.set(pRef, doc);
+        progress = { completed: doc.completed, percent: doc.percent };
+      }
+      return { ...publicState({ ...s, ...next }), ...(progress ? { progress } : {}) };
     });
+  }
+
+  // ---------- reading progress back ----------
+  const rowOf = (d) => ({
+    lectureId: d.lectureId,
+    courseId: d.courseId,
+    percent: typeof d.percent === 'number' ? d.percent : null, // null = no valid lecture Duration, so no percentage
+    completed: !!d.completed,
+    completionStatus: d.completionStatus || (d.completed ? 'completed' : 'in_progress'),
+    watchedSeconds: Math.round(d.watchedSecondsTotal || 0),
+    coveredSeconds: Math.round(d.coveredSeconds || 0),
+    durationSeconds: d.durationSeconds || null,
+    resumePositionSeconds: d.resumePositionSeconds || 0,
+    lastWatchedAtMs: d.lastWatchedAtMs || null,
+    completedAtMs: d.completedAtMs || null,
+  });
+
+  async function titles(collection, ids, field) {
+    const unique = [...new Set(ids.filter(Boolean))];
+    const snaps = await Promise.all(unique.map((id) => db.collection(collection).doc(id).get()));
+    const map = new Map();
+    snaps.forEach((snap, i) => { if (snap.exists) map.set(unique[i], String((snap.data() || {})[field] || '')); });
+    return map;
+  }
+
+  /** A student's OWN progress. The uid comes from the verified token; nothing in the body can widen it. */
+  async function myProgress(user) {
+    const snap = await db.collection(PROGRESS_COLLECTION).where('uid', '==', user.uid).limit(MAX_PROGRESS_ROWS).get();
+    const rows = snap.docs.map((d) => d.data()).filter((d) => d.uid === user.uid).map(rowOf);
+    const [lt, ct] = await Promise.all([titles('lectures', rows.map((r) => r.lectureId), 'title'), titles('courses', rows.map((r) => r.courseId), 'name')]);
+    rows.sort((a, b) => (b.lastWatchedAtMs || 0) - (a.lastWatchedAtMs || 0));
+    return { ok: true, items: rows.map((r) => ({ ...r, lectureTitle: lt.get(r.lectureId) || 'Lecture', courseName: ct.get(r.courseId) || '' })) };
+  }
+
+  /** Admin view: one row per student and lecture, plus per-lecture totals. Role-checked by the caller. */
+  async function adminProgress(admin, body) {
+    const lectureId = readId(body, 'lectureId', { optional: true });
+    const courseId = readId(body, 'courseId', { optional: true });
+    // Least privilege: individual student records are only ever listed for ONE named lecture or course, never "everything".
+    if (!lectureId && !courseId) throw bad('Choose a course or a lecture.');
+    // A reason is mandatory and checked BEFORE anything is read, so a request without a valid one returns no student data at all.
+    const reason = readReason(body);
+    let q = db.collection(PROGRESS_COLLECTION);
+    q = lectureId ? q.where('lectureId', '==', lectureId) : q.where('courseId', '==', courseId);
+    const snap = await q.limit(MAX_PROGRESS_ROWS + 1).get();
+    const truncated = snap.docs.length > MAX_PROGRESS_ROWS;
+    const docs = snap.docs.slice(0, MAX_PROGRESS_ROWS).map((d) => d.data());
+    const uids = [...new Set(docs.map((d) => d.uid))];
+    const [lt, ct, users, enrolments] = await Promise.all([
+      titles('lectures', docs.map((d) => d.lectureId), 'title'),
+      titles('courses', docs.map((d) => d.courseId), 'name'),
+      deps.lookupUsers ? deps.lookupUsers(uids) : Promise.resolve(new Map()),
+      Promise.all(uids.map(async (uid) => [uid, (await db.collection('users').doc(uid).collection('enrollments').get()).docs.map((e) => e.id)])),
+    ]);
+    const enrolledBy = new Map(enrolments);
+    const batchIds = [...new Set(enrolments.flatMap(([, ids]) => ids))];
+    const batchSnaps = await Promise.all(batchIds.map((id) => db.collection('batches').doc(id).get()));
+    const batches = new Map(batchSnaps.filter((b) => b.exists).map((b) => [b.id, b.data()]));
+    const items = docs.map((d) => {
+      const mine = (enrolledBy.get(d.uid) || []).map((id) => batches.get(id)).filter((b) => b && b.classId === d.courseId);
+      const u = (users && users.get && users.get(d.uid)) || {};
+      return {
+        ...rowOf(d),
+        // Name only (no email, no phone). An account without a name is shown as "Student …" plus the last 6 characters of its id.
+        studentName: u.name || `Student …${String(d.uid).slice(-6)}`,
+        lectureTitle: lt.get(d.lectureId) || 'Lecture',
+        courseName: ct.get(d.courseId) || '',
+        batchNames: mine.map((b) => String(b.name || '')).filter(Boolean),
+      };
+    });
+    items.sort((a, b) => (b.lastWatchedAtMs || 0) - (a.lastWatchedAtMs || 0));
+    const byLecture = new Map();
+    for (const r of items) {
+      const a = byLecture.get(r.lectureId) || { lectureId: r.lectureId, lectureTitle: r.lectureTitle, courseName: r.courseName, students: 0, completed: 0, percentSum: 0, withPercent: 0, withoutDuration: 0, watchedSeconds: 0 };
+      a.students += 1;
+      a.completed += r.completed ? 1 : 0;
+      if (typeof r.percent === 'number') { a.percentSum += r.percent; a.withPercent += 1; } else a.withoutDuration += 1;
+      a.watchedSeconds += r.watchedSeconds;
+      byLecture.set(r.lectureId, a);
+    }
+    const aggregates = [...byLecture.values()].map(({ percentSum, withPercent, ...a }) => ({ ...a, averagePercent: withPercent ? Math.round((percentSum / withPercent) * 10) / 10 : null }));
+    // Audit BEFORE any student data is returned: if the record cannot be written, nothing is shown (fail closed).
+    // It names the admin, the scope and how many records were shown. No student id, name or camera data.
+    await db.collection('auditEvents').doc(auditId()).create({
+      type: 'watch_progress_viewed', uid: null, courseId: courseId || (docs[0] ? docs[0].courseId : null), by: admin.uid,
+      scopeKind: lectureId ? 'lecture' : 'course', lectureId: lectureId || null, reason, resultCount: items.length, atMs: now(),
+    });
+    return { ok: true, items, aggregates, truncated };
   }
 
   return async function lectureSessionHandler(req, res) {
     try {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { Allow: 'POST' });
       await appCheck(req, 'lecture-session');
+      const body0 = parseBody(req);
+      // Admin reads: the signed `admin` claim is checked on the server (and a revoked session is refused).
+      if (body0.action === 'admin_progress') {
+        const adminUser = await requireAdmin(req, deps.verifyAdminToken || verifyIdToken);
+        return sendJson(res, 200, await adminProgress(adminUser, body0));
+      }
       const user = await authenticate(req, verifyIdToken, 'lecture tracking');
-      const body = parseBody(req);
+      const body = body0;
+      if (body.action === 'my_progress') return sendJson(res, 200, await myProgress(user));
       if (body.action === 'start') return sendJson(res, 200, { ok: true, ...(await start(user, body)) });
       if (body.action === 'save') return sendJson(res, 200, await update(user, body, false));
       if (body.action === 'end') return sendJson(res, 200, await update(user, body, true));
-      throw bad('action must be start, save or end.');
+      throw bad('action must be start, save, end or my_progress.');
     } catch (err) {
       if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message, code: err.code }, err.headers);
       console.error('[lecture-session] unexpected error:', (err && (err.code || err.name)) || 'unknown'); // never the message: it can contain document paths with student ids
@@ -291,6 +496,8 @@ module.exports = {
   createLectureSessionHandler,
   loadLectureContext,
   COLLECTION,
+  PROGRESS_COLLECTION,
+  nextProgress,
   CONSENT_WORKFLOW_VERIFIED,
   MAX_SECONDS,
   MAX_PLAYBACK_RATE,

@@ -35,6 +35,7 @@ import AdminManager from "./admin/Manager";
 import AdminCourseMonitoring from "./admin/CourseMonitoring";
 import AdminCompliance from "./admin/Compliance";
 import AdminAttentionReports from "./admin/AttentionReports";
+import AdminWatchProgress from "./admin/WatchProgress";
 import AttentionReports from "./pages/AttentionReports";
 import { legacyRoutes } from "./legacyRoutes";
 import { ThemeProvider } from "./theme/ThemeContext";
@@ -183,6 +184,7 @@ function AppContent() {
           <Route path="monitoring" element={<AdminCourseMonitoring />} />
           <Route path="compliance" element={<AdminCompliance />} />
           <Route path="attention" element={<AdminAttentionReports />} />
+          <Route path="watch-progress" element={<AdminWatchProgress />} />
           <Route path=":section" element={<AdminManager />} />
         </Route>
         <Route

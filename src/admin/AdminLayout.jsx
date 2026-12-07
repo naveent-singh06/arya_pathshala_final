@@ -13,6 +13,7 @@ const ITEMS = [
   { to: '/admin/content/courses', label: 'Courses', icon: GraduationCap },
   { to: '/admin/content/monitoring', label: 'Free / paid & monitoring', icon: ScanEye },
   { to: '/admin/content/compliance', label: 'Compliance', icon: ShieldCheck },
+  { to: '/admin/content/watch-progress', label: 'Lecture watch progress', icon: PlayCircle },
   { to: '/admin/content/attention', label: 'Attention estimates', icon: ScanEye },
   { to: '/admin/content/batches', label: 'Batches', icon: Layers },
   { to: '/admin/content/teachers', label: 'Teachers', icon: Users },
