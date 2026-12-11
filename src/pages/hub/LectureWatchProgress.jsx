@@ -8,6 +8,22 @@ import { ProgressBar } from '../../components/learn/shared';
 // It is about VIDEO watched only: no camera data is used or shown here.
 const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
+const ATTENDANCE_REASONS = {
+  not_enrolled: 'you were not enrolled in a batch for this course',
+  batch_changed: 'your batch changed while you were watching',
+  course_not_paid: 'this course is not a paid course',
+  lecture_unavailable: 'the lecture was not available',
+};
+
+/** What the SERVER says about attendance for one lecture. The page never decides "marked" itself; no state, no line. */
+export function attendanceLine(a) {
+  if (!a || typeof a !== 'object') return null;
+  if (a.state === 'marked') return 'Attendance: marked';
+  if (a.state === 'pending') return 'Attendance: counts while this tab is in front of you';
+  if (a.state === 'eligible') return a.reason ? `Attendance: not marked (${ATTENDANCE_REASONS[a.reason] || 'it could not be counted'})` : 'Attendance: being recorded';
+  return null; // unavailable: nothing to say
+}
+
 export default function LectureWatchProgress({ makeClient = createProgressClient }) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
@@ -40,6 +56,7 @@ export default function LectureWatchProgress({ makeClient = createProgressClient
                 </div>
                 {(i.completed || typeof i.percent === 'number') && <ProgressBar percent={i.completed ? 100 : i.percent} label={`${i.lectureTitle} watched`} />}
                 {!i.completed && typeof i.percent !== 'number' && <span className="ap-muted">Your watching is saved, but this lecture cannot be marked completed yet because its length has not been set by your teacher. </span>}
+                {attendanceLine(i.attendance) && <span className="ap-muted" data-testid="attendance-line">{attendanceLine(i.attendance)}. </span>}
                 <span className="ap-muted">{i.courseName ? `${i.courseName} · ` : ''}Watched {formatDuration(i.watchedSeconds)}{i.lastWatchedAtMs ? ` · last on ${new Date(i.lastWatchedAtMs).toLocaleDateString()}` : ''}</span>
               </li>
             ))}

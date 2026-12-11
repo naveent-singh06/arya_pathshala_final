@@ -28,6 +28,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
   const holder = useRef(null);
   const [fallback, setFallback] = useState(false);
   const [resumedAt, setResumedAt] = useState(null);
+  const [attendanceNote, setAttendanceNote] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,12 +45,18 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
       }
     };
     const signal = (s) => { try { if (onPlayback) onPlayback(s); } catch (e) { /* a listener must never break the player */ } };
+    // Whether the page is in front of the student. The video is never paused for this: it only decides which watch time can count
+    // towards attendance (the server decides everything else). Fake timers in tests may not know about visibility.
+    const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    const syncVisibility = () => { if (typeof timer.setVisible === 'function') timer.setVisible(now(), position(), isVisible()); };
+    const onVisibility = () => syncVisibility();
     const onHide = () => {
       timer.pause(now(), position());
       controller.end('left', { keepalive: true });
     };
 
     setFallback(false);
+    setAttendanceNote(false);
     loadApi()
       .then((YT) => {
         if (cancelled || !holder.current) return;
@@ -65,8 +72,11 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
           events: {
             onReady: () => {
               // Resume where the server last saw this student really playing (never for a finished lecture).
+              syncVisibility();
               Promise.resolve(controller.start()).then(() => {
                 if (cancelled || !player) return;
+                const a = typeof controller.attendance === 'function' ? controller.attendance() : null;
+                if (a && (a.state === 'pending' || a.state === 'eligible')) setAttendanceNote(true); // only when the server says attendance applies
                 const p = typeof controller.progress === 'function' ? controller.progress() : null;
                 const at = p && Number(p.resumePositionSeconds);
                 if (at > 5 && !p.completed && typeof player.seekTo === 'function') {
@@ -97,6 +107,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
         tickId = setInterval(() => timer.tick(now(), position()), 1000);
         saveId = setInterval(() => controller.save(), SAVE_EVERY_MS);
         window.addEventListener('pagehide', onHide);
+        document.addEventListener('visibilitychange', onVisibility);
       })
       .catch(() => {
         if (!cancelled) setFallback(true);
@@ -107,6 +118,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
       clearInterval(tickId);
       clearInterval(saveId);
       window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
       timer.pause(now(), position());
       signal('paused');
       controller.end('left');
@@ -125,6 +137,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
   return (
     <>
       <div className="ap-video" ref={holder} aria-label={lecture.title} />
+      {attendanceNote && <p className="ap-muted" role="note">Attendance counts only the time this tab is in front of you. The video keeps playing if you switch away, but that time will not count.</p>}
       {resumedAt !== null && <p className="ap-muted" role="status">Resumed from {mmss(resumedAt)}, where you left off.</p>}
     </>
   );

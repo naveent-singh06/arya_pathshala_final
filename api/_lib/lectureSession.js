@@ -22,6 +22,7 @@ const { HttpError } = require('./errors');
 const { candidateBatches, resolveMonitoring } = require('./monitoring');
 const { requireAdmin } = require('./requireAdmin');
 const cov = require('./watchCoverage');
+const att = require('./attendance');
 
 const COLLECTION = 'lectureSessions';
 // One server-written document per student and lecture: verified coverage, completion and the resume position.
@@ -29,6 +30,7 @@ const COLLECTION = 'lectureSessions';
 const PROGRESS_COLLECTION = 'lectureProgress';
 const progressId = (uid, lectureId) => `${uid}_${lectureId}`;
 const MAX_PROGRESS_ROWS = 200;
+const MAX_ENROLLED_BATCH_READS = 100; // the most enrolled batches read inside one attendance decision
 // Credit for newly covered video can never outrun real time: at most 2x playback speed since the last credit
 // (or since the session began), plus a few seconds of timer jitter. This holds across ALL of a student's sessions
 // for a lecture, so opening several tabs or sessions at once cannot add up to more than the clock allows.
@@ -166,7 +168,8 @@ async function loadLectureContext(db, uid, lectureId, { withBatches = true } = {
     const enrolledIds = enr.docs.map((d) => d.id);
     batches = candidateBatches({ batches: all, classId, subjectId, enrolledIds });
   }
-  return { lecture, course, classId, subjectId, chapterId, topicId, monitoring: resolveMonitoring({ course, batches, lecture }) };
+  // candidateBatchIds: the matching published batches this student joined right now (used by attendance E2 at session start).
+  return { lecture, course, classId, subjectId, chapterId, topicId, monitoring: resolveMonitoring({ course, batches, lecture }), candidateBatchIds: batches.map((b) => b.id).sort() };
 }
 
 function checkMonitoringRequest(body, context) {
@@ -248,6 +251,11 @@ function createLectureSessionHandler(deps) {
   const randomId = deps.randomId || (() => crypto.randomBytes(16).toString('hex'));
   const auditId = deps.auditId || (() => crypto.randomBytes(16).toString('hex'));
   const limiter = createLimiter(now);
+  // Attendance is OFF unless the server value ATTENDANCE_WATCH_PROGRESS_ENABLED is exactly "true". Read per request.
+  const attendanceOn = () => att.attendanceEnabled(deps);
+  const attendanceRef = (uid, lectureId) => {
+    try { return db.collection(att.ATTENDANCE_COLLECTION).doc(att.attendanceId(uid, lectureId, att.DEFAULT_OCCURRENCE)); } catch (e) { return null; }
+  };
 
   async function start(user, body) {
     const lectureId = readId(body, 'lectureId');
@@ -280,15 +288,42 @@ function createLectureSessionHandler(deps) {
       positionSeconds: 0,
       saveCount: 0,
     };
+    // Attendance (OFF by default): only a client that declares visibility reporting can ever earn eligible credit, and only a session
+    // that STARTED while the student was enrolled in a matching published batch (E2). Both facts are fixed here, from data this call
+    // already read, and are never changed by the browser. Enrolment is read again at completion, inside the transaction.
+    if (attendanceOn() && att.readClientFeatures(body).visibilityAware) {
+      Object.assign(session, {
+        visibilityAware: true,
+        eligibleWatchedSeconds: 0,
+        hiddenSecondsReported: 0,
+        attendanceEligibleSession: context.candidateBatchIds.length > 0,
+        enrolledBatchIdsAtStart: context.candidateBatchIds,
+      });
+    }
     await db.collection(COLLECTION).doc(sessionId).create(session);
     const pSnap = await db.collection(PROGRESS_COLLECTION).doc(progressId(user.uid, lectureId)).get();
     const p = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
     // The length comes ONLY from the lecture document (admin-entered). No browser value is ever used for it.
     const adminDuration = cov.parseDurationText(context.lecture.duration);
+    // Attendance state for the student (only when the feature is ON; with it OFF the response is exactly what it always was).
+    let attendance = null;
+    if (attendanceOn()) {
+      const aRef0 = attendanceRef(user.uid, lectureId);
+      const marked = aRef0 ? (await aRef0.get()).exists : false; // informational, not part of any decision
+      attendance = att.attendanceState({
+        marked,
+        clientAware: session.visibilityAware === true,
+        eligibleSession: session.attendanceEligibleSession === true,
+        durationOk: !!adminDuration,
+        publicationOk: att.publicationBasis(context.lecture, t).ok,
+        complete: false,
+      });
+    }
     return {
       sessionId,
       startedAtMs: t,
       monitoring: context.monitoring,
+      ...(attendance ? { attendance } : {}),
       // Where to resume (0 for a completed or new lecture) and how far the student really got.
       progress: {
         resumePositionSeconds: p && !p.completed ? p.resumePositionSeconds || 0 : 0,
@@ -327,6 +362,9 @@ function createLectureSessionHandler(deps) {
     // else's session id still looks exactly like a missing one and reveals nothing about the lecture.
     const first = await ref.get();
     if (!first.exists || first.data().uid !== user.uid) throw new HttpError(404, 'session_not_found', 'This lecture session was not found.');
+    // Attendance (OFF by default). The extra evidence is read only for a session that declared visibility reporting at start.
+    const attendanceMode = attendanceOn() && first.data().visibilityAware === true;
+    const evidence = attendanceMode ? att.readEligibleEvidence(body, { watched, coveredIn }) : null;
     let revoked = false;
     let adminDuration = null;
     if (first.data().status !== 'ended') {
@@ -341,13 +379,19 @@ function createLectureSessionHandler(deps) {
       if (revoked && !ending) throw trackingRevoked();
     }
 
-    return db.runTransaction(async (tx) => {
+    // Every decision below is made from data read INSIDE this transaction, so a retried transaction decides again from fresh data:
+    // there is no value carried over from an earlier attempt. All reads come before the first write.
+    const attempt = () => db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       // Someone else's session looks exactly like a missing one.
       if (!snap.exists || snap.data().uid !== user.uid) throw new HttpError(404, 'session_not_found', 'This lecture session was not found.');
       const s = snap.data();
       const pRef = db.collection(PROGRESS_COLLECTION).doc(progressId(user.uid, s.lectureId));
-      const pSnap = await tx.get(pRef); // every read happens before any write
+      const pSnap = await tx.get(pRef);
+      const aRef = attendanceMode ? attendanceRef(user.uid, s.lectureId) : null;
+      const aSnap = aRef ? await tx.get(aRef) : null;
+      // The CURRENT lecture (status, Duration, publication time): attendance is judged on this, not on the read made before the transaction.
+      const lSnap = aRef && evidence ? await tx.get(db.collection('lectures').doc(s.lectureId)) : null;
       if (s.status === 'ended') {
         if (ending) return publicState(s); // finishing twice changes nothing
         throw new HttpError(409, 'session_ended', 'This lecture session has already ended.');
@@ -367,19 +411,93 @@ function createLectureSessionHandler(deps) {
         saveCount: (s.saveCount || 0) + 1,
       };
       if (ending) Object.assign(next, { status: 'ended', endedAtMs: t, endReason: reason });
+
+      // ---- attendance (OFF by default; separate from lecture progress, which is computed exactly as before) ----
+      const prev = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
+      const dataOf = (x) => (x && x.exists ? x.data() : null);
+      const lectureNow = dataOf(lSnap);
+      const lectureLive = !!(lectureNow && lectureNow.status === 'published');
+      const durationNow = lectureNow ? cov.parseDurationText(lectureNow.duration) : null;
+      let eligible = null;
+      let gate = null;
+      let mark = false;
+      if (aRef && evidence && !(ending && revoked) && lectureLive) {
+        // Visible time cannot exceed the time that has passed minus the time the browser says it was hidden. The hidden figure
+        // only ever grows (a late older save cannot lower it). It is client-reported: a modified client can lie about it.
+        const hidden = Math.max(Number(s.hiddenSecondsReported) || 0, evidence.hiddenSeconds);
+        if (hidden > elapsed + SLACK_SECONDS) throw new HttpError(400, 'implausible_watch_time', 'The reported hidden time is longer than the session.');
+        if (evidence.eligibleWatched > Math.max(0, elapsed - hidden) * MAX_PLAYBACK_RATE + SLACK_SECONDS) {
+          throw new HttpError(400, 'implausible_watch_time', 'The reported visible watch time is longer than the session.');
+        }
+        // E2: only a session that started while enrolled in a matching published batch is credited. Others are validated and advance
+        // the session counters (so nothing can be replayed later) but add nothing to the eligible counters.
+        eligible = att.nextEligible({ prev, session: s, evidence, adminDuration: durationNow, t, creditEligible: s.attendanceEligibleSession === true });
+        Object.assign(next, eligible.sessionFields);
+        // The SERVER decides: eligible coverage and eligible watch time must both reach 90% of the CURRENT admin Duration, and no record exists yet.
+        if (eligible.complete && aSnap && !aSnap.exists) {
+          // Every remaining read still comes before the first write.
+          const ids = [lectureNow.classId, lectureNow.subjectId, lectureNow.chapterId, lectureNow.topicId];
+          if (!ids.every((v) => typeof v === 'string' && ID_RE.test(v))) {
+            gate = { ok: false, reason: 'lecture_unavailable' };
+          } else {
+            const [subj, chap, top, courseSnap, enr] = await Promise.all([
+              tx.get(db.collection('subjects').doc(lectureNow.subjectId)),
+              tx.get(db.collection('chapters').doc(lectureNow.chapterId)),
+              tx.get(db.collection('topics').doc(lectureNow.topicId)),
+              tx.get(db.collection('courses').doc(lectureNow.classId)),
+              tx.get(db.collection('users').doc(user.uid).collection('enrollments')),
+            ]);
+            const enrolledIds = enr.docs.map((d) => d.id).slice(0, MAX_ENROLLED_BATCH_READS);
+            const batchSnaps = await Promise.all(enrolledIds.map((id) => tx.get(db.collection('batches').doc(id))));
+            gate = att.evaluateAttendanceGate({
+              lecture: lectureNow,
+              parents: [subj, chap, top].map(dataOf),
+              course: dataOf(courseSnap),
+              enrolledIds,
+              batchDocs: batchSnaps.map((b) => (b.exists ? { id: b.id, ...b.data() } : null)),
+              enrolledBatchIdsAtStart: s.enrolledBatchIdsAtStart,
+              nowMs: t,
+            });
+          }
+          mark = gate.ok === true;
+        }
+      }
+
       tx.update(ref, next);
       let progress = null;
       if (!(ending && revoked)) {
-        const prev = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
         const doc = nextProgress({ prev, session: s, user, watchedDelta: next.watchedSeconds - s.watchedSeconds, coveredIn, adminDuration, position, t });
-        tx.set(pRef, doc);
+        // set() replaces the whole document, so eligible fields already stored are carried over untouched.
+        tx.set(pRef, eligible ? { ...doc, ...eligible.progressFields } : { ...doc, ...att.carryEligible(prev) });
+        if (mark) tx.create(aRef, att.buildAttendanceRecord({ uid: user.uid, session: s, sessionId, gate, eligible, t })); // the id is deterministic: a second record is impossible
         progress = { completed: doc.completed, percent: doc.percent };
       }
-      return { ...publicState({ ...s, ...next }), ...(progress ? { progress } : {}) };
+      let attendance = null;
+      if (attendanceOn()) {
+        attendance = att.attendanceState({
+          marked: mark || !!(aSnap && aSnap.exists),
+          clientAware: s.visibilityAware === true,
+          lectureAvailable: !(ending && revoked) && (lSnap ? lectureLive : true),
+          eligibleSession: s.attendanceEligibleSession === true,
+          durationOk: lSnap ? !!durationNow : !!adminDuration,
+          publicationOk: lectureNow ? att.publicationBasis(lectureNow, t).ok : true,
+          complete: !!(eligible && eligible.complete),
+          gateReason: gate && !gate.ok ? gate.reason : undefined,
+        });
+      }
+      return { ...publicState({ ...s, ...next }), ...(progress ? { progress } : {}), ...(attendance ? { attendance } : {}) };
     });
+    return attempt();
   }
 
   // ---------- reading progress back ----------
+  /** The attendance state a stored progress document supports. It never creates a "marked": only an existing record does. */
+  const progressAttendance = (d, marked) => {
+    if (marked) return { state: 'marked' };
+    if (d.eligibleWatchedSecondsTotal === undefined) return { state: 'unavailable', reason: 'no_eligible_watching' };
+    const done = d.durationSeconds > 0 && cov.isComplete(d.eligibleCoveredSeconds || 0, d.eligibleWatchedSecondsTotal || 0, d.durationSeconds);
+    return { state: done ? 'eligible' : 'pending' };
+  };
   const rowOf = (d) => ({
     lectureId: d.lectureId,
     courseId: d.courseId,
@@ -405,10 +523,18 @@ function createLectureSessionHandler(deps) {
   /** A student's OWN progress. The uid comes from the verified token; nothing in the body can widen it. */
   async function myProgress(user) {
     const snap = await db.collection(PROGRESS_COLLECTION).where('uid', '==', user.uid).limit(MAX_PROGRESS_ROWS).get();
-    const rows = snap.docs.map((d) => d.data()).filter((d) => d.uid === user.uid).map(rowOf);
+    const docs = snap.docs.map((d) => d.data()).filter((d) => d.uid === user.uid);
+    const rows = docs.map(rowOf);
+    // Attendance state per lecture (only when the feature is ON; with it OFF the response is exactly what it always was).
+    let attendanceOf = null;
+    if (attendanceOn()) {
+      const aSnap = await db.collection(att.ATTENDANCE_COLLECTION).where('uid', '==', user.uid).limit(MAX_PROGRESS_ROWS).get();
+      const marked = new Set(aSnap.docs.map((d) => d.data()).filter((d) => d.uid === user.uid).map((d) => d.lectureId));
+      attendanceOf = new Map(docs.map((d) => [d.lectureId, progressAttendance(d, marked.has(d.lectureId))]));
+    }
     const [lt, ct] = await Promise.all([titles('lectures', rows.map((r) => r.lectureId), 'title'), titles('courses', rows.map((r) => r.courseId), 'name')]);
     rows.sort((a, b) => (b.lastWatchedAtMs || 0) - (a.lastWatchedAtMs || 0));
-    return { ok: true, items: rows.map((r) => ({ ...r, lectureTitle: lt.get(r.lectureId) || 'Lecture', courseName: ct.get(r.courseId) || '' })) };
+    return { ok: true, items: rows.map((r) => ({ ...r, lectureTitle: lt.get(r.lectureId) || 'Lecture', courseName: ct.get(r.courseId) || '', ...(attendanceOf ? { attendance: attendanceOf.get(r.lectureId) } : {}) })) };
   }
 
   /** Admin view: one row per student and lecture, plus per-lecture totals. Role-checked by the caller. */
@@ -502,5 +628,7 @@ module.exports = {
   MAX_SECONDS,
   MAX_PLAYBACK_RATE,
   SLACK_SECONDS,
+  CREDIT_SLACK_SECONDS,
+  COVER_SLACK_SECONDS,
   SESSION_TTL_MS,
 };

@@ -154,3 +154,60 @@ describe('resume watching', () => {
     expect(Object.keys(h.made.controllers[0].args).sort()).toEqual(['getToken', 'lectureId', 'timer']);
   });
 });
+
+describe('visibility and the attendance note', () => {
+  const setHidden = (hidden) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  afterEach(() => setHidden(false));
+
+  test('a hidden page keeps playing but its time is not eligible; the video is never paused for it', async () => {
+    const h = harness();
+    render(<TrackedPlayer lecture={lecture} {...h.props} />);
+    await waitFor(() => expect(h.made.players).toHaveLength(1));
+    const timer = h.made.timers[0];
+    const { onStateChange } = h.made.players[0].opts.events;
+    act(() => onStateChange({ data: 1 }));
+    h.clock.t = 3000; h.clock.pos = 3;
+    act(() => setHidden(true));
+    expect(timer.isVisible()).toBe(false);
+    expect(timer.isPlaying()).toBe(true);
+    h.clock.t = 7000; h.clock.pos = 7;
+    act(() => setHidden(false));
+    h.clock.t = 9000; h.clock.pos = 9;
+    act(() => onStateChange({ data: 2 }));
+    expect(timer.seconds()).toBe(9);
+    expect(timer.eligibleSeconds()).toBe(5);
+    expect(timer.hiddenSeconds(9000)).toBe(4);
+  });
+
+  test('the visibility listener is removed on unmount', async () => {
+    const h = harness();
+    const { unmount } = render(<TrackedPlayer lecture={lecture} {...h.props} />);
+    await waitFor(() => expect(h.made.players).toHaveLength(1));
+    const timer = h.made.timers[0];
+    unmount();
+    act(() => setHidden(true));
+    expect(timer.isVisible()).toBe(true);
+  });
+
+  test('the note appears only when the server says attendance applies', async () => {
+    const h = harness();
+    h.props.makeController = jest.fn((args) => ({ args, start: jest.fn(() => Promise.resolve('active')), save: jest.fn(), end: jest.fn(), attendance: () => ({ state: 'pending' }) }));
+    render(<TrackedPlayer lecture={lecture} {...h.props} />);
+    await waitFor(() => expect(h.made.players).toHaveLength(1));
+    expect(screen.queryByRole('note')).toBeNull();
+    await act(async () => { h.made.players[0].opts.events.onReady(); });
+    await waitFor(() => expect(screen.getByRole('note')).toHaveTextContent(/only the time this tab is in front/i));
+  });
+
+  test('no note when attendance is off or unavailable', async () => {
+    const h = harness();
+    h.props.makeController = jest.fn((args) => ({ args, start: jest.fn(() => Promise.resolve('active')), save: jest.fn(), end: jest.fn(), attendance: () => ({ state: 'unavailable', reason: 'client_not_supported' }) }));
+    render(<TrackedPlayer lecture={lecture} {...h.props} />);
+    await waitFor(() => expect(h.made.players).toHaveLength(1));
+    await act(async () => { h.made.players[0].opts.events.onReady(); });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});

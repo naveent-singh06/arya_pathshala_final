@@ -116,3 +116,47 @@ test('save and end carry the parts really played, and NEVER a browser-reported l
     expect(JSON.stringify(c)).not.toMatch(/duration/i);
   }
 });
+
+test('start announces visibility support; save and end send all three visibility fields together, cumulative', async () => {
+  const { controller, timer, calls } = setup({ start: reply(200, { sessionId: 'd'.repeat(32) }), save: reply(200, { ok: true }), end: reply(200, { ok: true }) });
+  await controller.start();
+  expect(calls[0].body.clientFeatures).toEqual(['visibility_v1']);
+  timer.play(0, 0);
+  timer.tick(4000, 4);
+  await controller.save();
+  const s = calls.find((c) => c.body.action === 'save').body;
+  expect([s.eligibleWatchedSeconds, s.eligibleRanges, typeof s.hiddenSeconds]).toEqual([4, [[0, 4]], 'number']);
+  await controller.end('left');
+  const e = calls.find((c) => c.body.action === 'end').body;
+  expect(e).toMatchObject({ eligibleWatchedSeconds: 4, eligibleRanges: [[0, 4]] });
+  expect(e.hiddenSeconds).toBeDefined();
+});
+
+test('the page keeps the attendance state the server returns and never invents one', async () => {
+  const none = setup({ start: reply(200, { sessionId: 'e'.repeat(32) }) });
+  await none.controller.start();
+  expect(none.controller.attendance()).toBeNull();
+  const some = setup({ start: reply(200, { sessionId: 'f'.repeat(32), attendance: { state: 'pending' } }), save: reply(200, { ok: true, attendance: { state: 'marked' } }) });
+  await some.controller.start();
+  expect(some.controller.attendance()).toEqual({ state: 'pending' });
+  some.timer.play(0, 0);
+  some.timer.tick(3000, 3);
+  await some.controller.save();
+  expect(some.controller.attendance()).toEqual({ state: 'marked' });
+  const down = setup({ start: reply(200, { sessionId: 'a1'.repeat(16), attendance: { state: 'pending' } }), save: Promise.reject(new Error('offline')) });
+  await down.controller.start();
+  down.timer.play(0, 0);
+  down.timer.tick(3000, 3);
+  await down.controller.save();
+  expect(down.controller.attendance()).toEqual({ state: 'pending' }); // a failed save never fabricates "marked"
+});
+
+test('a save is sent again when only eligible time changed', async () => {
+  const { controller, timer, calls } = setup({ start: reply(200, { sessionId: 'b1'.repeat(16) }), save: reply(200, { ok: true }) });
+  await controller.start();
+  timer.play(0, 0);
+  timer.tick(4000, 4);
+  await controller.save();
+  await controller.save();
+  expect(calls.filter((c) => c.body.action === 'save')).toHaveLength(1);
+});

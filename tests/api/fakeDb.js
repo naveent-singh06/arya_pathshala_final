@@ -9,9 +9,12 @@ class FakeDb {
     this.afterRead = null; // test hook: async (path) => {} awaited AFTER the value was read and BEFORE it is returned: a write made there is missed by this read
     this.beforeRead = null; // test hook: async (path) => {} awaited before every read, so a test can run another request in the MIDDLE of one
     this.versions = new Map(); // path -> number, raised on every write: lets transactions detect a conflicting write, like Firestore
+    this.collVersions = new Map(); // collection path -> number, raised when any document directly inside it is written: lets transactions detect a conflict with a QUERY or collection read (coarse: any write in the collection counts)
   }
   _bump(path) {
     this.versions.set(path, (this.versions.get(path) || 0) + 1);
+    const parent = path.slice(0, path.lastIndexOf('/'));
+    this.collVersions.set(parent, (this.collVersions.get(parent) || 0) + 1);
   }
   async _hook(path) {
     if (this.beforeRead) await this.beforeRead(path);
@@ -26,6 +29,7 @@ class FakeDb {
     const base = `${prefix}${name}`;
     const db = this;
     return {
+      base,
       doc(id) {
         const path = `${base}/${id}`;
         return {
@@ -62,6 +66,7 @@ class FakeDb {
         const filters = [[field, op, value]];
         let max = Infinity;
         const q = {
+          base,
           where(f, o, v) {
             filters.push([f, o, v]);
             return q;
@@ -100,16 +105,18 @@ class FakeDb {
   /**
    * Optimistic transactions like Firestore's: writes are buffered, and at commit every document READ is checked; if any was
    * written by someone else in the meantime the attempt is thrown away and the function runs again (up to 5 times).
-   * Queries are not tracked. This is still one process, so it models conflicts between interleaved requests, not a real server.
+   * Collection and query reads are tracked at collection level (any write inside the collection after the read is a conflict). This is still one process, so it models conflicts between interleaved requests, not a real server.
    */
   async runTransaction(fn) {
     const db = this;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const reads = new Map();
+      const collReads = new Map(); // collection and query reads, tracked at collection level
       const buffer = [];
       const tx = {
         async get(ref) {
           if (ref.path && !ref.where) reads.set(ref.path, db.versions.get(ref.path) || 0);
+          else if (ref.base !== undefined && !collReads.has(ref.base)) collReads.set(ref.base, db.collVersions.get(ref.base) || 0);
           return ref.get();
         },
         update(ref, values) { buffer.push(['update', ref.path, values]); },
@@ -120,6 +127,7 @@ class FakeDb {
       const result = await fn(tx);
       let conflict = false;
       for (const [path, v] of reads) if ((db.versions.get(path) || 0) !== v) conflict = true;
+      for (const [base, v] of collReads) if ((db.collVersions.get(base) || 0) !== v) conflict = true;
       if (conflict) continue;
       // Commit: validate first, then apply, so a failed transaction changes nothing.
       const view = new Map(db.data);
