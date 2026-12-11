@@ -16,5 +16,15 @@ const lazyDb = {
 module.exports = createLectureSessionHandler({
   appCheck: createAppCheckGuard({ verifyToken: (t) => admin.getAppCheckAdmin().verifyToken(t) }),
   verifyIdToken: (token) => admin.getAuthAdmin().verifyIdToken(token),
+  verifyAdminToken: (token) => admin.getAuthAdmin().verifyIdToken(token, true), // also rejects a revoked admin session
+  // Display names for the admin progress report only. Email and phone are deliberately NOT returned; nothing is stored by this API.
+  lookupUsers: async (uids) => {
+    const map = new Map();
+    for (let i = 0; i < uids.length; i += 100) {
+      const res = await admin.getAuthAdmin().getUsers(uids.slice(i, i + 100).map((uid) => ({ uid })));
+      res.users.forEach((u) => map.set(u.uid, { name: u.displayName || '' }));
+    }
+    return map;
+  },
   db: lazyDb,
 });

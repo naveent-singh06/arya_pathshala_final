@@ -9,6 +9,7 @@ import { featuredCourse } from '../data/continueLearning';
 import { courseProgress } from '../data/learnerState';
 import { cameraFeatureEnabled } from '../engagement/faceTracker/cameraAdapter';
 import DashboardLearning from './hub/DashboardLearning';
+import LectureWatchProgress from './hub/LectureWatchProgress';
 import ContinueCard from '../components/learn/ContinueCard';
 import RecentActivity from '../components/learn/RecentActivity';
 import { LogoWatermark } from '../components/learn/BrandBackground';
@@ -63,6 +64,8 @@ export default function Dashboard() {
       </div>
 
       <DashboardLearning />
+
+      <LectureWatchProgress />
 
       {cameraFeatureEnabled() && (
         <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; estimates, not learning scores)</span></p>

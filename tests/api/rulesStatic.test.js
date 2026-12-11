@@ -65,7 +65,9 @@ test('batches and lectures accept only inherit, on or off', () => {
 test('every content collection stays admin-write only and the catch-all deny remains', () => {
   for (const c of ['courses', 'batches', 'lectures']) {
     const b = block(new RegExp(`match /${c}/\\{id\\} \\{[\\s\\S]*?\\n    \\}`));
-    assert.match(b, /allow create, update: if isAdmin\(\)/);
+    // lectures split create and update (publication-time rules, tested below); the others keep the single rule
+    if (c === 'lectures') assert.match(b, /allow create: if isAdmin\(\) && /), assert.match(b, /allow update: if isAdmin\(\) && /);
+    else assert.match(b, /allow create, update: if isAdmin\(\)/);
     assert.match(b, /allow delete: if isAdmin\(\);/);
   }
   assert.match(rules, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
@@ -114,4 +116,35 @@ test('activeEngagement, engagementWindows, engagementSnapshots, engagementErasur
 test('RETENTION_ENGAGEMENT_DAYS is empty in .env.example (retention period pending legal approval)', () => {
   const env = fs.readFileSync(path.join(__dirname, '../../.env.example'), 'utf8');
   assert.match(env, /^RETENTION_ENGAGEMENT_DAYS=$/m);
+});
+
+test('attendanceRecords: only the owner may read, admins have no direct read, and no client may create, update or delete', () => {
+  const b = block(/match \/attendanceRecords\/\{attendanceId\} \{[\s\S]*?\n    \}/);
+  assert.match(b, /allow read: if signedIn\(\) && resource\.data\.uid == request\.auth\.uid;/);
+  assert.doesNotMatch(b, /isAdmin/);
+  assert.match(b, /allow create, update, delete: if false;/);
+  assert.equal((b.match(/allow /g) || []).length, 2); // no extra allow was added
+});
+
+test('lectureProgress: only the owner may read, admins have no direct read, and no client may write (completion cannot be forged)', () => {
+  const b = block(/match \/lectureProgress\/\{progressId\} \{[\s\S]*?\n    \}/);
+  assert.match(b, /allow read: if signedIn\(\) && resource\.data\.uid == request\.auth\.uid;/);
+  assert.doesNotMatch(b, /isAdmin/);
+  assert.match(b, /allow create, update, delete: if false;/);
+});
+
+test('lectures: publishedAt / unpublishedAt can only be the server clock and publishedAt is immutable once set', () => {
+  const b = block(/match \/lectures\/\{id\} \{[\s\S]*?\n    \}/);
+  assert.match(b, /allow create: if isAdmin\(\) && validLecture\(request\.resource\.data\) && validPublicationOnCreate\(request\.resource\.data\);/);
+  assert.match(b, /allow update: if isAdmin\(\) && validLecture\(request\.resource\.data\) && validPublicationOnUpdate\(resource\.data, request\.resource\.data\);/);
+  assert.doesNotMatch(b, /allow (write|create, update)/);
+  const create = block(/function validPublicationOnCreate\(d\) \{[\s\S]*?\n    \}/);
+  assert.match(create, /pubOf\(d\) == request\.time/);
+  const update = block(/function validPublicationOnUpdate\(o, n\) \{[\s\S]*?\n    \}/);
+  assert.match(update, /pubOf\(n\) == pubOf\(o\)/); // immutable once set
+  assert.match(update, /unpubOf\(n\) == request\.time/);
+  assert.match(update, /unpubOf\(n\) == null/);
+  // no rule may let a client-supplied number or an arbitrary timestamp stand in for the server clock
+  assert.doesNotMatch(update + create, /publishedAtMs/);
+  assert.doesNotMatch(update + create, /request\.time\s*[<>+-]/);
 });
