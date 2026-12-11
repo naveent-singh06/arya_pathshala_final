@@ -25,7 +25,7 @@ const clock = { t: T0 };
 let n = 0;
 const handler = createLectureSessionHandler({
   verifyIdToken: async (t) => ({ uid: t }),
-  db, now: () => clock.t, randomId: () => `s${++n}`.padEnd(32, '0'), attendanceEnabled: 'true',
+  db, now: () => clock.t, randomId: () => (++n).toString(16).padStart(32, '0'), attendanceEnabled: 'true',
 });
 const call = async (body, token = 'alice') => {
   const res = new MockRes();
