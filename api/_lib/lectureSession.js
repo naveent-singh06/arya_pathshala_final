@@ -207,7 +207,7 @@ function nextProgress({ prev, session, user, watchedDelta, coveredIn, adminDurat
   const baselineMs = Math.max((prev && prev.lastCreditAtMs) || 0, session.startedAtMs || 0);
   const allowance = Math.max(0, ((t - baselineMs) / 1000) * MAX_PLAYBACK_RATE) + CREDIT_SLACK_SECONDS;
 
-  const prevRanges = prev && Array.isArray(prev.ranges) ? prev.ranges : [];
+  const prevRanges = cov.fromStored(prev ? prev.ranges : undefined); // throws StoredRangesError on a damaged list: nothing is computed or written from it
   const merged = cov.mergeRanges([...prevRanges, ...coveredIn]);
   const growth = cov.totalLength(merged) - cov.totalLength(prevRanges);
   const coverageOk = merged.length <= cov.MAX_STORED_RANGES && growth <= Math.min(allowance, Math.max(0, watchedDelta) + COVER_SLACK_SECONDS);
@@ -228,7 +228,7 @@ function nextProgress({ prev, session, user, watchedDelta, coveredIn, adminDurat
     chapterId: session.chapterId || null,
     topicId: session.topicId || null,
     durationSeconds: duration || null, // the admin's value at the time of this save; never from the browser
-    ranges,
+    ranges: cov.toStored(ranges), // stored as [{ s, e }]: Firestore cannot hold an array inside an array
     coveredSeconds,
     percent: duration > 0 ? cov.percentOf(coveredSeconds, duration) : null,
     watchedSecondsTotal,
@@ -300,11 +300,14 @@ function createLectureSessionHandler(deps) {
         enrolledBatchIdsAtStart: context.candidateBatchIds,
       });
     }
-    await db.collection(COLLECTION).doc(sessionId).create(session);
+    // The progress is read, and the percentage worked out from it, BEFORE the session is created: a damaged stored range list raises
+    // StoredRangesError here, so no session is created for a lecture whose progress cannot be read honestly.
     const pSnap = await db.collection(PROGRESS_COLLECTION).doc(progressId(user.uid, lectureId)).get();
     const p = pSnap.exists && pSnap.data().uid === user.uid ? pSnap.data() : null;
     // The length comes ONLY from the lecture document (admin-entered). No browser value is ever used for it.
     const adminDuration = cov.parseDurationText(context.lecture.duration);
+    const percentSoFar = adminDuration ? (p ? cov.percentOf(cov.totalLength(cov.clipRanges(cov.fromStored(p.ranges), adminDuration)), adminDuration) : 0) : null;
+    await db.collection(COLLECTION).doc(sessionId).create(session);
     // Attendance state for the student (only when the feature is ON; with it OFF the response is exactly what it always was).
     let attendance = null;
     if (attendanceOn()) {
@@ -328,7 +331,7 @@ function createLectureSessionHandler(deps) {
       progress: {
         resumePositionSeconds: p && !p.completed ? p.resumePositionSeconds || 0 : 0,
         completed: !!(p && p.completed),
-        percent: adminDuration ? (p ? cov.percentOf(cov.totalLength(cov.clipRanges(p.ranges || [], adminDuration)), adminDuration) : 0) : null,
+        percent: percentSoFar,
         durationSeconds: adminDuration,
         completionAvailable: !!adminDuration,
       },

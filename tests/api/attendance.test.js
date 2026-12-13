@@ -64,6 +64,9 @@ async function save(ctx, sid, o) {
 /** An honest, fully visible viewing of 560 of the 600 seconds, in 280 real seconds (2x speed): above the 90% line. */
 const watchFully = (ctx, sid, o = {}) => save(ctx, sid, { wall: 280, watched: 560, covered: [[0, 560]], eligible: 560, eligibleRanges: [[0, 560]], ...o });
 
+/** Stored ranges are a list of maps (Firestore cannot hold an array inside an array): [[0, 100]] is stored as [{ s: 0, e: 100 }]. */
+const stored = (pairs) => pairs.map(([s, e]) => ({ s, e }));
+
 const records = (ctx) => [...ctx.db.data.entries()].filter(([k]) => k.startsWith('attendanceRecords/'));
 const recordFor = (ctx, uid = 'alice', lecture = 'L1') => ctx.db.data.get(`attendanceRecords/${att.attendanceId(uid, lecture)}`);
 const progressDoc = (ctx, uid = 'alice') => ctx.db.data.get(`lectureProgress/${uid}_L1`);
@@ -84,12 +87,12 @@ test('visible playback earns eligible credit and, at 90%, one attendance record'
     [rec.uid, rec.lectureId, rec.occurrenceId, rec.courseId, rec.batchIds, rec.status, rec.method, rec.ruleVersion, rec.evidenceLevel, rec.durationSeconds, rec.percentAtMark, rec.eligibleWatchedSecondsTotal, rec.publishedAtMs, rec.completingSessionId],
     ['alice', 'L1', 'default', 'class-10', ['b1'], 'present', 'watch_progress_90', 1, 'browser_reported', 600, 93.3, 560, PUBLISHED, sid],
   );
-  assert.deepEqual(rec.eligibleRanges, [[0, 560]]);
+  assert.deepEqual(rec.eligibleRanges, stored([[0, 560]]));
   assert.equal(rec.markedAtMs, ctx.clock.t);
   assert.equal(rec.completedAtMs, ctx.clock.t);
   assert.equal(`attendanceRecords/${att.attendanceId('alice', 'L1', 'default')}` in Object.fromEntries(ctx.db.data), true);
   const p = progressDoc(ctx);
-  assert.deepEqual([p.eligibleCoveredSeconds, p.eligibleWatchedSecondsTotal, p.eligibleRanges, p.eligibleRejections], [560, 560, [[0, 560]], 0]);
+  assert.deepEqual([p.eligibleCoveredSeconds, p.eligibleWatchedSecondsTotal, p.eligibleRanges, p.eligibleRejections], [560, 560, stored([[0, 560]]), 0]);
 });
 
 test('the record holds only what is needed to audit the decision: no names, emails, IP addresses, device or camera data', async () => {
@@ -181,7 +184,7 @@ test('time reported hidden is also taken off the credit allowance that all of a 
   // Per session that is plausible; against the shared clock only 10 visible seconds (x2 + 3) were available.
   assert.equal((await save(ctx, b, { wall: 60, watched: 60, covered: [[200, 260]], eligible: 60, eligibleRanges: [[200, 260]], hidden: 50 })).status, 200);
   const p = progressDoc(ctx);
-  assert.deepEqual(p.eligibleRanges, [[0, 100]]);
+  assert.deepEqual(p.eligibleRanges, stored([[0, 100]]));
   assert.equal(p.eligibleRejections, 1);
   assert.ok(p.eligibleWatchedSecondsTotal <= 100 + 23, `eligible time ${p.eligibleWatchedSecondsTotal}`);
 });
@@ -195,11 +198,11 @@ test('duplicate ticks do not inflate eligible time or coverage', async () => {
     assert.equal(r.status, 200);
   }
   const p = progressDoc(ctx);
-  assert.deepEqual([p.eligibleWatchedSecondsTotal, p.eligibleCoveredSeconds, p.eligibleRanges, p.eligibleRejections], [300, 300, [[0, 300]], 0]);
+  assert.deepEqual([p.eligibleWatchedSecondsTotal, p.eligibleCoveredSeconds, p.eligibleRanges, p.eligibleRejections], [300, 300, stored([[0, 300]]), 0]);
   // Overlapping and repeated ranges inside ONE request count once.
   const r = await save(ctx, sid, { wall: 20, watched: 340, covered: [[0, 340]], eligible: 340, eligibleRanges: [[0, 320], [0, 320], [300, 340], [310, 340]] });
   assert.equal(r.status, 200);
-  assert.deepEqual([progressDoc(ctx).eligibleCoveredSeconds, progressDoc(ctx).eligibleRanges], [340, [[0, 340]]]);
+  assert.deepEqual([progressDoc(ctx).eligibleCoveredSeconds, progressDoc(ctx).eligibleRanges], [340, stored([[0, 340]])]);
 });
 
 test('excessive time gaps are refused: visible time cannot exceed the visible window', async () => {
@@ -233,7 +236,7 @@ test('several sessions at once cannot add up to more eligible time than the cloc
   assert.equal((await save(ctx, ids[2], { wall: 1, watched: 100, covered: [[400, 500]], eligible: 100, eligibleRanges: [[400, 500]] })).status, 200);
   const p = progressDoc(ctx);
   assert.equal(p.eligibleCoveredSeconds, 100); // only the first claim was believed
-  assert.deepEqual(p.eligibleRanges, [[0, 100]]);
+  assert.deepEqual(p.eligibleRanges, stored([[0, 100]]));
   assert.equal(p.eligibleRejections, 2);
   assert.ok(p.eligibleWatchedSecondsTotal <= 110, `eligible time ${p.eligibleWatchedSecondsTotal} outran the clock`);
   assert.equal(records(ctx).length, 0);
@@ -831,4 +834,74 @@ test('flag OFF: no response carries an attendance key and my_progress is exactly
   assert.equal(mine.body.items.some((i) => 'attendance' in i), false);
   assert.equal(records(ctx).length, 0);
   assert.equal(progressDoc(ctx).eligibleWatchedSecondsTotal, undefined);
+});
+
+// ================= how eligible ranges are stored (Firestore cannot hold an array inside an array) =================
+
+const covLib = require('../../api/_lib/watchCoverage');
+const snapshotAll = (ctx) => JSON.stringify([...ctx.db.data.entries()].sort(([a], [b]) => (a < b ? -1 : 1)));
+
+async function halfWatched() {
+  const ctx = setup();
+  const sid = await startAware(ctx);
+  assert.equal((await save(ctx, sid, { wall: 150, watched: 300, covered: [[0, 300]], eligible: 300, eligibleRanges: [[0, 300]] })).status, 200);
+  return { ctx, sid };
+}
+const finishRest = (ctx, sid) => save(ctx, sid, { wall: 130, watched: 560, covered: [[0, 560]], eligible: 560, eligibleRanges: [[0, 560]], end: true });
+
+test('storage: eligible ranges are stored as maps on the progress document AND on the record, and the record is complete and valid for Firestore', async () => {
+  const ctx = setup();
+  const sid = await startAware(ctx);
+  assert.equal((await watchFully(ctx, sid)).status, 200);
+  assert.deepEqual(progressDoc(ctx).ranges, [{ s: 0, e: 560 }]);
+  assert.deepEqual(progressDoc(ctx).eligibleRanges, [{ s: 0, e: 560 }]);
+  assert.deepEqual(recordFor(ctx).eligibleRanges, [{ s: 0, e: 560 }]);
+});
+
+test('storage: an older pair-shaped eligible list is read with the same result, and the record is written in the stored form', async () => {
+  const { ctx, sid } = await halfWatched();
+  ctx.db.data.get('lectureProgress/alice_L1').eligibleRanges = [[0, 300]]; // the older shape
+  assert.equal((await finishRest(ctx, sid)).status, 200);
+  assert.deepEqual(recordFor(ctx).eligibleRanges, [{ s: 0, e: 560 }]);
+  assert.equal(recordFor(ctx).eligibleCoveredSeconds, 560);
+});
+
+test('storage: damaged eligible ranges stop the completing save: no record, nothing computed, nothing written', async () => {
+  for (const stored of ['x', [{ s: 1 }], [{ s: 9, e: 3 }], [[0, 300], { s: 300, e: 400 }], [null]]) {
+    const { ctx, sid } = await halfWatched();
+    ctx.db.data.get('lectureProgress/alice_L1').eligibleRanges = stored;
+    const before = snapshotAll(ctx);
+    const writes = ctx.db.writes.length;
+    const lines = [];
+    const orig = console.error;
+    console.error = (...a) => lines.push(a.map(String).join(' '));
+    let r;
+    try { r = await finishRest(ctx, sid); } finally { console.error = orig; }
+    assert.equal(r.status, 500, JSON.stringify(stored));
+    assert.equal(recordFor(ctx), undefined);
+    assert.equal(snapshotAll(ctx), before);
+    assert.equal(ctx.db.writes.length, writes);
+    assert.ok(lines.some((l) => l.includes('stored_ranges_invalid')));
+  }
+});
+
+test('storage: more than MAX_STORED_RANGES eligible ranges are refused, never truncated', async () => {
+  const { ctx, sid } = await halfWatched();
+  const many = Array.from({ length: covLib.MAX_STORED_RANGES + 1 }, (_, i) => ({ s: i * 2, e: i * 2 + 1 }));
+  ctx.db.data.get('lectureProgress/alice_L1').eligibleRanges = many;
+  const before = snapshotAll(ctx);
+  const orig = console.error;
+  console.error = () => {};
+  let r;
+  try { r = await finishRest(ctx, sid); } finally { console.error = orig; }
+  assert.equal(r.status, 500);
+  assert.equal(snapshotAll(ctx), before);
+  assert.equal(progressDoc(ctx).eligibleRanges.length, covLib.MAX_STORED_RANGES + 1);
+});
+
+test('storage: with the flag OFF, damaged eligible ranges are never read (attendance code is not involved)', async () => {
+  const ctx = setup(seed(), { on: false });
+  const sid = await startAware(ctx);
+  assert.equal((await save(ctx, sid, { wall: 150, watched: 300, covered: [[0, 300]], eligible: 300, eligibleRanges: [[0, 300]] })).status, 200);
+  assert.equal(progressDoc(ctx).eligibleRanges, undefined);
 });

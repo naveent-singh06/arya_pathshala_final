@@ -157,7 +157,7 @@ function nextEligible({ prev, session, evidence, adminDuration, t, creditEligibl
   const visibleSeconds = Math.max(0, wallSeconds - Math.min(Math.max(0, hiddenDelta), wallSeconds));
   const allowance = visibleSeconds * MAX_PLAYBACK_RATE + CREDIT_SLACK_SECONDS;
 
-  const prevRanges = Array.isArray(p.eligibleRanges) ? p.eligibleRanges : [];
+  const prevRanges = cov.fromStored(p.eligibleRanges); // throws StoredRangesError on a damaged list: nothing is computed or written from it
   const merged = cov.mergeRanges([...prevRanges, ...evidence.eligibleRanges]);
   const growth = cov.totalLength(merged) - cov.totalLength(prevRanges);
   const coverageOk = merged.length <= cov.MAX_STORED_RANGES && growth <= Math.min(allowance, Math.max(0, watchedDelta) + COVER_SLACK_SECONDS);
@@ -170,7 +170,7 @@ function nextEligible({ prev, session, evidence, adminDuration, t, creditEligibl
 
   return {
     progressFields: {
-      eligibleRanges: ranges,
+      eligibleRanges: cov.toStored(ranges), // stored as [{ s, e }]
       eligibleCoveredSeconds: covered,
       eligibleWatchedSecondsTotal: total,
       lastEligibleCreditAtMs: t,
@@ -424,7 +424,7 @@ function buildAttendanceRecord({ uid, session, sessionId, gate, eligible, t }) {
     ruleVersion: RULE_VERSION,
     evidenceLevel: EVIDENCE_LEVEL,
     percentAtMark: eligible.percent,
-    eligibleRanges: eligible.ranges,
+    eligibleRanges: cov.toStored(eligible.ranges), // stored as [{ s, e }]
     eligibleCoveredSeconds: eligible.covered,
     eligibleWatchedSecondsTotal: eligible.total,
     durationSeconds: eligible.duration,

@@ -479,6 +479,27 @@ attendance applies. Lecture progress (`seconds()`, `coverage()`) is unchanged. I
 `lectureIdListSha256` (SHA-256 of the sorted unique ids as a canonical JSON array, one hash per student row), `buildReportHeader`
 (prints the join-time notice and the status-at-generation notice).
 
+### Stored range format (found by the emulator; fixed in Phase 1.2)
+Firestore cannot hold an array directly inside an array (INVALID_ARGUMENT, gRPC code 3: "Cannot convert an array value in an array value").
+The first design stored watch ranges as `[[start, end], ...]`; the real emulator refused every completing `end` request with a 500
+(`tests/rules/diagnoseNestedArrays.emulator.test.js` records the observation and the exact failing fields).
+- **Stored form:** `[{ s, e }, ...]` (start and end second of video) in `lectureProgress.ranges`, `lectureProgress.eligibleRanges` and
+  `attendanceRecords.eligibleRanges`. Everything else in the server works on `[start, end]` pairs; `toStored` / `fromStored`
+  (`api/_lib/watchCoverage.js`) convert at the three write sites and the two read sites. The range calculations are unchanged.
+- **Wire format unchanged:** the browser still sends `coveredRanges` and `eligibleRanges` as `[[start, end], ...]`, and no response returns ranges.
+- **Never repaired, never cut:** `fromStored` accepts the stored form and the older pair form, and treats an absent field as "no ranges yet".
+  Anything else (not a list, a bad entry, an extra key, a start that is not before its end, mixed shapes, or more than `MAX_STORED_RANGES`
+  = 400 entries) raises `StoredRangesError` (`stored_ranges_invalid`). The request then stops BEFORE anything is computed or written, answers
+  500 `internal_error`, and logs only that fixed code. `toStored` also refuses more than 400 entries instead of cutting the list.
+  `start` reads the progress before it creates the session, so a damaged list creates no session.
+- **Existing data:** nothing is migrated, deleted or overwritten. A document written in the older shape could never have been stored in
+  Firestore, so none is expected; the older shape is read only for safety. A student's normal next save rewrites that student's own
+  progress document in the stored form, as every save always did.
+- **Test double:** `tests/api/fakeDb.js` now refuses what Firestore refuses (an array inside an array, `undefined`, functions, symbols) on
+  every write, so this cannot be hidden again. Before the fix, that strictness made 59 of 376 API tests fail.
+- **Emulator tests (run only in CI):** the completing `end` request, and a save followed by an `end`, must store all three fields as maps and
+  read them back exactly (`tests/rules/attendanceTransaction.emulator.test.js`).
+
 ### Limitations (L1 to L7, accepted)
 L1 hidden time is client-reported; L2 no proof of presence, attention or identity; L3 join time is not verified; L4 legacy lectures are
 not counted until re-published; L5 `unpublishedAt` is cleared on republish; L6 publication status in a report is the status when it

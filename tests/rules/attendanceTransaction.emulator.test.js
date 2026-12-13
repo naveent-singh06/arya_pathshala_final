@@ -73,6 +73,35 @@ test('a visible, enrolled viewing of 93% creates exactly one record, with the se
   assert.deepEqual([d.uid, d.lectureId, d.occurrenceId, d.status, d.method, d.publishedAtMs, d.batchIds], ['alice', 'L1', 'default', 'present', 'watch_progress_90', PUBLISHED, ['b1']]);
 });
 
+// Firestore cannot hold an array inside an array (the emulator answered INVALID_ARGUMENT 3 to the old [[s, e]] form: see diagnoseNestedArrays.emulator.test.js).
+// The completing "end" request writes three ranges fields; each must be stored as [{ s, e }] and read back exactly.
+const hasNestedArray = (v, inArray = false) => (Array.isArray(v) ? inArray || v.some((x) => hasNestedArray(x, true)) : v !== null && typeof v === 'object' ? Object.values(v).some((x) => hasNestedArray(x, false)) : false);
+
+test('the completing "end" request stores lectureProgress.ranges, lectureProgress.eligibleRanges and attendanceRecords.eligibleRanges as maps, read back exactly', async () => {
+  const sid = await startAware();
+  clock.t += 280000;
+  const r = await finish(sid);
+  assert.equal(r.status, 200);
+  const progress = (await db.doc('lectureProgress/alice_L1').get()).data();
+  const record = (await attendanceDocs())[0].data();
+  assert.deepEqual(progress.ranges, [{ s: 0, e: 560 }]);
+  assert.deepEqual(progress.eligibleRanges, [{ s: 0, e: 560 }]);
+  assert.deepEqual(record.eligibleRanges, [{ s: 0, e: 560 }]);
+  for (const d of [progress, record]) assert.equal(hasNestedArray(d), false);
+});
+
+test('a later save keeps adding to the stored ranges (the stored maps are read back as ranges)', async () => {
+  const sid = await startAware();
+  clock.t += 100000;
+  assert.equal((await call({ action: 'save', sessionId: sid, watchedSeconds: 200, positionSeconds: 200, coveredRanges: [[0, 200]], eligibleWatchedSeconds: 200, eligibleRanges: [[0, 200]], hiddenSeconds: 0 })).status, 200);
+  assert.deepEqual((await db.doc('lectureProgress/alice_L1').get()).data().ranges, [{ s: 0, e: 200 }]);
+  clock.t += 200000;
+  const r = await finish(sid);
+  assert.equal(r.status, 200);
+  assert.deepEqual((await db.doc('lectureProgress/alice_L1').get()).data().eligibleRanges, [{ s: 0, e: 560 }]);
+  assert.equal((await attendanceDocs()).length, 1);
+});
+
 test('two completions racing each other create exactly one record (the second sees it and adds nothing)', async () => {
   const a = await startAware();
   const b = await startAware();

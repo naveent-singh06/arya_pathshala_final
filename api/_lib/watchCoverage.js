@@ -11,6 +11,20 @@ const MAX_STORED_RANGES = 400; // after merging, stored per student and lecture
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+/**
+ * Stored ranges that cannot be trusted (not a list, a bad entry, a mix of shapes, or more than MAX_STORED_RANGES). Raised instead of
+ * guessing: a coverage worked out from a damaged or cut-down list would be wrong, so the caller stops before anything is written.
+ * `code` is what the handler logs (never the message, which could carry ids).
+ */
+class StoredRangesError extends Error {
+  constructor(reason) {
+    super('Stored watch ranges are not valid.');
+    this.name = 'StoredRangesError';
+    this.code = 'stored_ranges_invalid';
+    this.reason = reason;
+  }
+}
+
 /** Sorts and merges overlapping or touching ranges. Input must already be validated. */
 function mergeRanges(ranges) {
   const sorted = ranges.map((r) => [r[0], r[1]]).sort((a, b) => a[0] - b[0]);
@@ -37,6 +51,52 @@ function readRanges(value, maxSeconds) {
     if (s < 0 || e <= s || e > maxSeconds) return null;
     out.push([round1(s), round1(e)]);
   }
+  return out;
+}
+
+const validPair = (s, e) => typeof s === 'number' && typeof e === 'number' && Number.isFinite(s) && Number.isFinite(e) && s >= 0 && e > s;
+
+/**
+ * Firestore cannot hold an array directly inside an array, so ranges are STORED as a list of maps [{ s, e }] (start and end second of
+ * video). Everything else in the server works on [start, end] pairs; this converts on the way out. Never truncates: more than
+ * MAX_STORED_RANGES, or any pair that is not a valid range, raises StoredRangesError.
+ */
+function toStored(ranges) {
+  if (!Array.isArray(ranges)) throw new StoredRangesError('not_a_list');
+  if (ranges.length > MAX_STORED_RANGES) throw new StoredRangesError('too_many');
+  return ranges.map((r) => {
+    if (!Array.isArray(r) || r.length !== 2 || !validPair(r[0], r[1])) throw new StoredRangesError('bad_entry');
+    return { s: r[0], e: r[1] };
+  });
+}
+
+/**
+ * Reads stored ranges back as [start, end] pairs. Accepts the stored form [{ s, e }] and the older pair form [[s, e]] (which real
+ * Firestore never held, but a copy or a test double might). Absent (undefined or null) means "no ranges yet" and is []. Anything
+ * else that is not entirely valid, and a list longer than MAX_STORED_RANGES, raises StoredRangesError: nothing is dropped,
+ * repaired or cut, so a wrong coverage can never be calculated from a partly read list. A list that mixes the two shapes is refused too.
+ */
+function fromStored(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new StoredRangesError('not_a_list');
+  if (value.length > MAX_STORED_RANGES) throw new StoredRangesError('too_many');
+  let maps = 0;
+  let pairs = 0;
+  const out = value.map((r) => {
+    if (Array.isArray(r)) {
+      if (r.length !== 2 || !validPair(r[0], r[1])) throw new StoredRangesError('bad_entry');
+      pairs += 1;
+      return [r[0], r[1]];
+    }
+    if (r !== null && typeof r === 'object') {
+      const keys = Object.keys(r);
+      if (keys.length !== 2 || !keys.includes('s') || !keys.includes('e') || !validPair(r.s, r.e)) throw new StoredRangesError('bad_entry');
+      maps += 1;
+      return [r.s, r.e];
+    }
+    throw new StoredRangesError('bad_entry');
+  });
+  if (maps > 0 && pairs > 0) throw new StoredRangesError('mixed_shapes');
   return out;
 }
 
@@ -72,4 +132,4 @@ function percentOf(coveredSeconds, durationSeconds) {
 const isComplete = (coveredSeconds, watchedTotal, durationSeconds) =>
   durationSeconds > 0 && coveredSeconds >= COMPLETE_FRACTION * durationSeconds && watchedTotal >= COMPLETE_FRACTION * durationSeconds;
 
-module.exports = { MAX_DURATION_SECONDS, COMPLETE_FRACTION, MAX_RANGES, MAX_STORED_RANGES, mergeRanges, totalLength, readRanges, clipRanges, parseDurationText, percentOf, isComplete };
+module.exports = { MAX_DURATION_SECONDS, COMPLETE_FRACTION, MAX_RANGES, MAX_STORED_RANGES, StoredRangesError, mergeRanges, totalLength, readRanges, toStored, fromStored, clipRanges, parseDurationText, percentOf, isComplete };

@@ -236,7 +236,7 @@ test('several sessions at the same time cannot add up to more than real time (pa
   assert.equal((await ctx.call({ action: 'save', sessionId: c, watchedSeconds: 100, positionSeconds: 500, coveredRanges: [[400, 500]] })).status, 200);
   const p = progressDoc(ctx);
   assert.equal(p.coveredSeconds, 100); // only the first claim was believed
-  assert.deepEqual(p.ranges, [[0, 100]]);
+  assert.deepEqual(p.ranges, [{ s: 0, e: 100 }]); // stored as maps: Firestore cannot hold an array inside an array
   assert.equal(p.coverageRejections, 2);
   assert.ok(p.watchedSecondsTotal <= 100 + 2 * 2 + 2 * 3, `watch time ${p.watchedSecondsTotal} outran the clock`);
   assert.equal(p.completed, false);
@@ -283,7 +283,7 @@ test('repeated and overlapping intervals in one request add their union only', a
   ctx.clock.t += 60000;
   const r = await ctx.call({ action: 'save', sessionId: s, watchedSeconds: 60, positionSeconds: 60, coveredRanges: [[0, 30], [0, 30], [10, 40], [20, 50], [30, 60]] });
   assert.equal(r.status, 200);
-  assert.deepEqual(progressDoc(ctx).ranges, [[0, 60]]);
+  assert.deepEqual(progressDoc(ctx).ranges, [{ s: 0, e: 60 }]);
   assert.equal(progressDoc(ctx).coveredSeconds, 60);
 });
 
@@ -529,4 +529,116 @@ test('the deployed entry point wires the revocation-aware admin verifier and ret
   assert.match(src, /verifyAdminToken: \(token\) => admin\.getAuthAdmin\(\)\.verifyIdToken\(token, true\)/);
   assert.match(src, /map\.set\(u\.uid, \{ name: u\.displayName \|\| '' \}\)/);
   assert.doesNotMatch(src, /email|phoneNumber/i.source ? /u\.email|phoneNumber/ : /x/);
+});
+
+// ================= how ranges are stored (Firestore cannot hold an array inside an array) =================
+
+const cov = require('../../api/_lib/watchCoverage');
+
+/** Runs fn while capturing console.error lines. */
+async function logged(fn) {
+  const lines = [];
+  const orig = console.error;
+  console.error = (...a) => lines.push(a.map(String).join(' '));
+  try { await fn(); } finally { console.error = orig; }
+  return lines;
+}
+const snapshot = (ctx) => JSON.stringify([...ctx.db.data.entries()].sort(([a], [b]) => (a < b ? -1 : 1)));
+
+/** One saved viewing of [0,100], then the stored list replaced by `stored` (simulating older or damaged data); returns the context. */
+async function withStoredRanges(stored) {
+  const ctx = setup();
+  const { sessionId } = (await ctx.call({ action: 'start', lectureId: 'L1' })).body;
+  await playAndSave(ctx, sessionId, { watched: 100, ranges: [[0, 100]] });
+  ctx.db.data.get('lectureProgress/alice_L1').ranges = stored;
+  return { ctx };
+}
+
+test('storage: the server stores ranges as maps and the browser wire format is unchanged (pairs in, no ranges out)', async () => {
+  const ctx = setup();
+  const { sessionId } = (await ctx.call({ action: 'start', lectureId: 'L1' })).body;
+  const r = await playAndSave(ctx, sessionId, { watched: 100, ranges: [[0, 60], [80, 120]] }); // pairs from the browser
+  assert.equal(r.status, 200);
+  assert.deepEqual(progressDoc(ctx).ranges, [{ s: 0, e: 60 }, { s: 80, e: 120 }]);
+  const mine = await ctx.call({ action: 'my_progress' });
+  assert.equal(JSON.stringify(mine.body).includes('"ranges"'), false);
+});
+
+test('storage: an older pair-shaped stored list is read, gives the same coverage, and the next normal save writes maps', async () => {
+  const control = setup();
+  const c = (await control.call({ action: 'start', lectureId: 'L1' })).body.sessionId;
+  await playAndSave(control, c, { watched: 100, ranges: [[0, 100]] });
+  const ctlSid = (await control.call({ action: 'start', lectureId: 'L1' })).body.sessionId;
+  await playAndSave(control, ctlSid, { watched: 100, ranges: [[100, 200]] });
+
+  const legacy = setup();
+  const l = (await legacy.call({ action: 'start', lectureId: 'L1' })).body.sessionId;
+  await playAndSave(legacy, l, { watched: 100, ranges: [[0, 100]] });
+  legacy.db.data.get('lectureProgress/alice_L1').ranges = [[0, 100]]; // the older shape
+  const s2 = (await legacy.call({ action: 'start', lectureId: 'L1' })).body;
+  assert.equal(s2.progress.percent, 16.7); // read from the older shape: 100 of 600 seconds
+  await playAndSave(legacy, s2.sessionId, { watched: 100, ranges: [[100, 200]] });
+  const [a, b] = [progressDoc(control), progressDoc(legacy)];
+  assert.deepEqual([b.coveredSeconds, b.percent, b.watchedSecondsTotal], [a.coveredSeconds, a.percent, a.watchedSecondsTotal]);
+  assert.deepEqual(b.ranges, [{ s: 0, e: 200 }]);
+});
+
+test('storage: damaged stored ranges stop the save before anything is computed or written (no wrong coverage, nothing changed)', async () => {
+  const damaged = [
+    'x', [5], [{ s: 1 }], [{ s: 5, e: 2 }], [{ s: 0, e: 100, extra: 1 }], [null], [[0, 100], { s: 100, e: 200 }], [{ s: 'a', e: 'b' }],
+  ];
+  for (const stored of damaged) {
+    const { ctx } = await withStoredRanges(stored);
+    const { sessionId } = (() => { // a session that started before the data was damaged
+      const s = [...ctx.db.data.entries()].find(([k]) => k.startsWith('lectureSessions/'));
+      return { sessionId: s[0].split('/')[1] };
+    })();
+    const before = snapshot(ctx);
+    const writes = ctx.db.writes.length;
+    const lines = await logged(async () => {
+      const r = await playAndSave(ctx, sessionId, { watched: 100, ranges: [[100, 200]] });
+      assert.equal(r.status, 500, JSON.stringify(stored));
+      assert.equal(r.body.code, 'internal_error');
+    });
+    assert.equal(snapshot(ctx), before, `nothing may change: ${JSON.stringify(stored)}`);
+    assert.equal(ctx.db.writes.length, writes);
+    assert.ok(lines.some((l) => l.includes('stored_ranges_invalid')), 'the fixed code is logged');
+    assert.equal(lines.join(' ').includes('Alice'), false);
+  }
+});
+
+test('storage: more than MAX_STORED_RANGES stored ranges are refused, not cut down', async () => {
+  const many = Array.from({ length: cov.MAX_STORED_RANGES + 1 }, (_, i) => ({ s: i * 2, e: i * 2 + 1 }));
+  const { ctx } = await withStoredRanges(many);
+  const sid = [...ctx.db.data.keys()].find((k) => k.startsWith('lectureSessions/')).split('/')[1];
+  const before = snapshot(ctx);
+  const lines = await logged(async () => {
+    const r = await playAndSave(ctx, sid, { watched: 10, ranges: [[3000, 3010]] });
+    assert.equal(r.status, 500);
+  });
+  assert.equal(snapshot(ctx), before);
+  assert.equal(progressDoc(ctx).ranges.length, cov.MAX_STORED_RANGES + 1);
+  assert.ok(lines.some((l) => l.includes('stored_ranges_invalid')));
+});
+
+test('storage: start with damaged stored ranges creates no session and reports no percentage', async () => {
+  const ctx = setup();
+  const { sessionId } = (await ctx.call({ action: 'start', lectureId: 'L1' })).body;
+  await playAndSave(ctx, sessionId, { watched: 100, ranges: [[0, 100]] });
+  ctx.db.data.get('lectureProgress/alice_L1').ranges = [{ s: 'bad' }];
+  const before = snapshot(ctx);
+  const lines = await logged(async () => {
+    const r = await ctx.call({ action: 'start', lectureId: 'L1' });
+    assert.equal(r.status, 500);
+    assert.equal(r.body.progress, undefined);
+  });
+  assert.equal(snapshot(ctx), before); // no new session document
+  assert.ok(lines.some((l) => l.includes('stored_ranges_invalid')));
+});
+
+test('storage: a student with no stored ranges yet (a first save) is unaffected', async () => {
+  const ctx = setup();
+  const s = (await ctx.call({ action: 'start', lectureId: 'L1' })).body;
+  assert.equal(s.progress.percent, 0);
+  assert.equal((await playAndSave(ctx, s.sessionId, { watched: 30, ranges: [[0, 30]] })).status, 200);
 });

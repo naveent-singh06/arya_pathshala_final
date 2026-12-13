@@ -1,6 +1,23 @@
 'use strict';
 
 // A small in-memory stand-in for the parts of Firestore (Admin SDK) the lecture-session API uses.
+
+/**
+ * What the real Firestore (Admin SDK) refuses in a document, enforced here so this stand-in cannot hide it: an array directly inside an
+ * array (INVALID_ARGUMENT 3, "Cannot convert an array value in an array value."), a value of undefined (the Admin SDK throws unless
+ * ignoreUndefinedProperties is set, and this project does not set it), a function and a symbol. Checked on the RAW value, before any JSON copy.
+ */
+function assertFirestoreSafe(value, path = 'data', inArray = false) {
+  if (value === undefined) throw Object.assign(new Error(`Cannot use "undefined" as a Firestore value (found at ${path}).`), { code: 'firestore-undefined' });
+  if (typeof value === 'function' || typeof value === 'symbol') throw Object.assign(new Error(`${typeof value} is not a Firestore value (found at ${path}).`), { code: 'firestore-invalid' });
+  if (Array.isArray(value)) {
+    if (inArray) throw Object.assign(new Error(`3 INVALID_ARGUMENT: Cannot convert an array value in an array value. (found at ${path})`), { code: 3 });
+    value.forEach((v, i) => assertFirestoreSafe(v, `${path}[${i}]`, true));
+  } else if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) assertFirestoreSafe(v, `${path}.${k}`, false);
+  }
+}
+
 class FakeDb {
   constructor(seed = {}) {
     this.data = new Map(Object.entries(seed)); // "collection/id" -> object
@@ -41,6 +58,7 @@ class FakeDb {
             return { exists: v !== undefined, id, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))) };
           },
           async create(value) {
+            assertFirestoreSafe(value, path);
             if (db.data.has(path)) throw new Error('already exists');
             db._check('create', path);
             db.writes.push(['create', path]);
@@ -48,6 +66,7 @@ class FakeDb {
             db._bump(path);
           },
           async set(value) {
+            assertFirestoreSafe(value, path);
             db._check('set', path);
             db.writes.push(['set', path]);
             db.data.set(path, JSON.parse(JSON.stringify(value)));
@@ -119,9 +138,9 @@ class FakeDb {
           else if (ref.base !== undefined && !collReads.has(ref.base)) collReads.set(ref.base, db.collVersions.get(ref.base) || 0);
           return ref.get();
         },
-        update(ref, values) { buffer.push(['update', ref.path, values]); },
-        set(ref, values) { buffer.push(['set', ref.path, values]); },
-        create(ref, values) { buffer.push(['create', ref.path, values]); },
+        update(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['update', ref.path, values]); },
+        set(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['set', ref.path, values]); },
+        create(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['create', ref.path, values]); },
         delete(ref) { buffer.push(['delete', ref.path]); },
       };
       const result = await fn(tx);
@@ -148,4 +167,4 @@ class FakeDb {
   }
 }
 
-module.exports = { FakeDb };
+module.exports = { FakeDb, assertFirestoreSafe };
