@@ -11,6 +11,7 @@ import { useHub } from './HubContext';
 import TrackedPlayer, { PlainPlayer } from '../../engagement/TrackedPlayer';
 import { monitoringForLecture } from '../../engagement/monitoring';
 import FaceTrackerPanel from '../../engagement/faceTracker/FaceTrackerPanel';
+import DemoNotice from '../../engagement/faceTracker/DemoNotice';
 import { cameraFeatureEnabled } from '../../engagement/faceTracker/cameraAdapter';
 import { createPlaybackBus } from '../../engagement/playbackBus';
 import { auth } from '../../components/Login/firebase';
@@ -39,6 +40,7 @@ function Lectures({ lectures, data, enrolled, signedIn }) {
       {tracked
         ? <TrackedPlayer key={l.id} lecture={l} getToken={getToken} onPlayback={bus.emit} />
         : <PlainPlayer lecture={l} />}
+      {signedIn && <DemoNotice key={`demo-${l.id}`} lecture={l} getToken={getToken} />}
       {tracked && <p className="ap-muted">Your watch time for this lecture is saved to your account. {cameraFeatureEnabled() ? 'The camera is used only if you choose to start camera tracking below.' : 'No camera is used.'}</p>}
       {tracked && <FaceTrackerPanel key={l.id} lecture={l} getToken={getToken} playbackBus={bus} />}
       <h2>{l.title}</h2>

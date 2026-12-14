@@ -30,6 +30,7 @@ export const GUARDIAN_TEXT = {
 
 export const REASON_TEXT = {
   not_available: 'Camera tracking is not available for this lecture.',
+  not_entitled: 'Your account does not have paid access to this feature. Please contact the school.',
   monitoring_off: 'Monitoring is switched off for this lecture.',
   no_consent: 'No consent has been given.',
   consent_revoked: 'You withdrew your consent.',

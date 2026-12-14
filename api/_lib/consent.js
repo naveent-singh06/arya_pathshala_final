@@ -22,6 +22,7 @@ const { HttpError } = require('./errors');
 const { authenticate } = require('./auth');
 const { requireAdmin } = require('./requireAdmin');
 const { loadLectureContext, CONSENT_WORKFLOW_VERIFIED } = require('./lectureSession');
+const ent = require('./entitlement');
 const { readRetentionPolicy, planCleanup, runCleanup } = require('./retention');
 const { runCourseErasure, TRACKING_EVENT_TYPES } = require('./engagementData');
 
@@ -47,10 +48,13 @@ const needsGuardian = (ageBand) => ageBand !== '18plus';
  * The single decision. Eligible ONLY when every condition holds; `reasons` are machine codes, never personal data.
  * Revoked, expired, outdated or incomplete consent is never eligible, and the stored record is read on every call.
  */
-function evaluateTracking({ monitoring, consent, workflowVerified = CONSENT_WORKFLOW_VERIFIED, minorsPermitted = MINORS_TRACKING_PERMITTED, now = Date.now() } = {}) {
+function evaluateTracking({ monitoring, consent, entitled = false, workflowVerified = CONSENT_WORKFLOW_VERIFIED, minorsPermitted = MINORS_TRACKING_PERMITTED, now = Date.now() } = {}) {
   const reasons = [];
   if (!monitoring || monitoring.free !== false) reasons.push('not_available'); // free / unclassified / unknown
   else if (monitoring.allowed !== true) reasons.push('monitoring_off');
+
+  // Paid access is a server-written, unexpired entitlement for this student and course (see entitlement.js). Missing means no.
+  if (entitled !== true) reasons.push('not_entitled');
 
   if (!consent || typeof consent !== 'object') reasons.push('no_consent');
   else {
@@ -94,7 +98,7 @@ const FILTERS = ['all', 'pending', 'verified', 'rejected', 'expired', 'withdrawn
 const MAX_ROWS = 200;
 const MAX_AUDIT_ROWS = 100;
 const AUDIT_FIELDS = ['type', 'uid', 'courseId', 'atMs', 'by', 'method', 'evidenceRef', 'reason', 'ageBand', 'verifiedAgeBand', 'ran', 'reasonCode', 'consentsDeleted', 'auditEventsDeleted', 'policyVersion', 'lectureId', 'resultCount',
-  'scopeKind', 'targetUid', 'filter', 'erased', 'closesAtMs', 'outcome', 'resultType', 'sessions', 'pointers', 'snapshots', 'auditRedacted', 'complete', 'found', 'completed', 'stillPending', 'engagementSessionsDeleted'];
+  'scopeKind', 'targetUid', 'filter', 'erased', 'closesAtMs', 'outcome', 'resultType', 'sessions', 'pointers', 'snapshots', 'auditRedacted', 'complete', 'found', 'completed', 'stillPending', 'engagementSessionsDeleted', 'entitlementsDeleted', 'days', 'expiresAtMs'];
 
 const bad = (m) => new HttpError(400, 'invalid_request', m);
 const readId = (body, key) => {
@@ -116,7 +120,7 @@ function publicConsent(c, now = Date.now()) {
   };
 }
 
-const ADMIN_ACTIONS = ['admin_verify_age', 'admin_verify_guardian', 'admin_withdraw_guardian', 'admin_list_consents', 'admin_list_audit', 'admin_retention_plan', 'admin_retention_run'];
+const ADMIN_ACTIONS = ['admin_grant_entitlement', 'admin_revoke_entitlement', 'admin_erase_student_entitlements', 'admin_list_entitlements', 'admin_set_demo_lecture', 'admin_clear_demo_lecture', 'admin_verify_age', 'admin_verify_guardian', 'admin_withdraw_guardian', 'admin_list_consents', 'admin_list_audit', 'admin_retention_plan', 'admin_retention_run'];
 
 /** A short human reason for an admin decision. Kept in the audit log only. No personal details should be typed here. */
 function readReason(body) {
@@ -201,7 +205,8 @@ function createConsentHandler(deps) {
       return { ok: true, eligible: false, reasons: ['not_available'], monitoring: { allowed: false }, consent: { status: 'none' }, policyVersion: POLICY_VERSION };
     }
     const consent = await readConsent(user.uid, context.classId);
-    const verdict = evaluateTracking({ monitoring: context.monitoring, consent, workflowVerified, minorsPermitted, now: now() });
+    const entitled = ent.isActiveEntitlement(await ent.readEntitlement(db, user.uid, context.classId), user.uid, context.classId, now());
+    const verdict = evaluateTracking({ monitoring: context.monitoring, consent, entitled, workflowVerified, minorsPermitted, now: now() });
     return { ok: true, eligible: verdict.eligible, reasons: verdict.reasons, monitoring: { allowed: context.monitoring.allowed, source: context.monitoring.source }, consent: publicConsent(consent, now()), courseId: context.classId, policyVersion: POLICY_VERSION };
   }
 
@@ -214,6 +219,8 @@ function createConsentHandler(deps) {
     const context = await loadLectureContext(db, user.uid, lectureId);
     // Consent is only ever recorded for a paid, published course whose monitoring is allowed.
     if (context.monitoring.free || !context.monitoring.allowed) throw new HttpError(403, 'tracking_not_available', 'Tracking is not available for this lecture.');
+    // Paid access comes from a server-written entitlement, never from the student's own enrollment record.
+    if (!ent.isActiveEntitlement(await ent.readEntitlement(db, user.uid, context.classId), user.uid, context.classId, now())) throw new HttpError(403, 'not_entitled', 'Your account does not have paid access to this feature.');
     const t = now();
     // An earlier withdrawal whose camera-tracking data is not fully deleted yet must finish first: new consent never
     // restarts tracking on top of data that is still being erased.
@@ -374,7 +381,7 @@ function createConsentHandler(deps) {
     return { ok: true, consent: publicConsent(stored, t), engagementData: dataStatus(r) };
   }
 
-  const publicPolicy = (p) => ({ consentRevokedDays: p.consentRevokedDays, consentExpiredDays: p.consentExpiredDays, consentUnverifiedDays: p.consentUnverifiedDays, auditDays: p.auditDays, engagementDays: p.engagementDays });
+  const publicPolicy = (p) => ({ consentRevokedDays: p.consentRevokedDays, consentExpiredDays: p.consentExpiredDays, consentUnverifiedDays: p.consentUnverifiedDays, auditDays: p.auditDays, engagementDays: p.engagementDays, entitlementDays: p.entitlementDays });
 
   async function adminRetention(admin, body, run) {
     const policy = readPolicy();
@@ -382,11 +389,11 @@ function createConsentHandler(deps) {
     if (!run) {
       const p = await planCleanup(db, policy, t);
       // A dry run: counts and the configuration only. Nothing is deleted or written.
-      return { ok: true, plan: { policyDefined: p.policyDefined, deletionEnabled: p.deletionEnabled, consents: p.consents.length, auditEvents: p.auditEvents.length, ...(p.engagementSessions ? { engagementSessions: p.engagementSessions.length } : {}) }, policy: publicPolicy(policy) };
+      return { ok: true, plan: { policyDefined: p.policyDefined, deletionEnabled: p.deletionEnabled, consents: p.consents.length, auditEvents: p.auditEvents.length, ...(p.engagementSessions ? { engagementSessions: p.engagementSessions.length } : {}), ...(p.entitlements ? { entitlements: p.entitlements.length } : {}) }, policy: publicPolicy(policy) };
     }
     const reason = readReason(body);
     const result = await runCleanup(db, policy, t, { confirm: body.confirm });
-    await audit('retention_run', admin.uid, 'n_a', { reason, ran: result.ran, reasonCode: result.reason, consentsDeleted: result.counts.consents, auditEventsDeleted: result.counts.auditEvents, ...(result.counts.engagementSessions !== undefined ? { engagementSessionsDeleted: result.counts.engagementSessions } : {}) });
+    await audit('retention_run', admin.uid, 'n_a', { reason, ran: result.ran, reasonCode: result.reason, consentsDeleted: result.counts.consents, auditEventsDeleted: result.counts.auditEvents, ...(result.counts.engagementSessions !== undefined ? { engagementSessionsDeleted: result.counts.engagementSessions } : {}), ...(result.counts.entitlements !== undefined ? { entitlementsDeleted: result.counts.entitlements } : {}) });
     return { ok: true, ...result };
   }
 
@@ -453,6 +460,174 @@ function createConsentHandler(deps) {
     return { ok: true, events: events.slice(0, MAX_AUDIT_ROWS), truncated: events.length > MAX_AUDIT_ROWS };
   }
 
+  // ---------- paid access (entitlements) and the single free demo lecture ----------
+
+  const faceTrackerCourses = deps.faceTrackerCourses || ent.FACE_TRACKER_COURSES;
+
+  /**
+   * The target of a grant must be a real, enabled Firebase Auth account. Anything else, including an Auth outage or a missing
+   * lookup, REFUSES the grant (fail closed): a typo can no longer create an access record for an account that does not exist.
+   */
+  async function requireRealStudent(uid) {
+    if (typeof deps.lookupUser !== 'function') throw new HttpError(503, 'not_configured', 'The account check is not configured, so access cannot be granted.');
+    let account;
+    try {
+      account = await deps.lookupUser(uid);
+    } catch (err) {
+      const code = err && err.code;
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-uid') throw new HttpError(404, 'user_not_found', 'No student account with this ID exists.');
+      throw new HttpError(503, 'auth_unavailable', 'The account could not be checked right now. Nothing was granted. Please try again.');
+    }
+    if (!account || account.uid !== uid) throw new HttpError(404, 'user_not_found', 'No student account with this ID exists.');
+    if (account.disabled === true) throw new HttpError(409, 'user_disabled', 'This account is disabled, so access cannot be granted.');
+  }
+
+  /** Grants (or renews) paid access for one student in one launch course. Admin-only; audited; the student cannot do this. */
+  async function adminGrantEntitlement(admin, body) {
+    const targetUid = readId(body, 'targetUid');
+    const courseId = readId(body, 'courseId');
+    const reason = readReason(body);
+    const days = body.days;
+    if (!Number.isInteger(days) || days < 1 || days > ent.MAX_ENTITLEMENT_DAYS) throw bad(`days must be a whole number from 1 to ${ent.MAX_ENTITLEMENT_DAYS}.`);
+    if (targetUid === admin.uid) throw new HttpError(403, 'self_grant', 'You cannot grant access to your own account. Ask another administrator.');
+    if (!faceTrackerCourses.includes(courseId)) throw new HttpError(400, 'course_not_in_launch', 'Paid camera features are only available for the NEET course at launch.');
+    const course = await db.collection('courses').doc(courseId).get();
+    const c = course.exists ? course.data() : null;
+    if (!c || c.status !== 'published' || c.free !== false) throw new HttpError(409, 'course_not_paid', 'The course must be published and classified as Paid first.');
+    await requireRealStudent(targetUid);
+    const t = now();
+    const doc = { uid: targetUid, courseId, status: 'active', grantedBy: admin.uid, grantedAtMs: t, expiresAtMs: t + days * ent.DAY_MS, revokedAtMs: null, revokedBy: null };
+    await db.runTransaction(async (tx) => {
+      tx.set(db.collection(ent.ENTITLEMENTS).doc(ent.entitlementId(targetUid, courseId)), doc);
+      tx.create(db.collection(AUDIT).doc(randomId()), { type: 'entitlement_granted', uid: targetUid, courseId, atMs: t, policyVersion: POLICY_VERSION, by: admin.uid, reason, days, expiresAtMs: doc.expiresAtMs });
+    });
+    return { ok: true, courseId, expiresAtMs: doc.expiresAtMs };
+  }
+
+  /** Ends paid access at once (the next protected request is refused). Admin-only; audited. */
+  async function adminRevokeEntitlement(admin, body) {
+    const targetUid = readId(body, 'targetUid');
+    const courseId = readId(body, 'courseId');
+    const reason = readReason(body);
+    const t = now();
+    await db.runTransaction(async (tx) => {
+      const ref = db.collection(ent.ENTITLEMENTS).doc(ent.entitlementId(targetUid, courseId));
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new HttpError(404, 'entitlement_not_found', 'There is no paid access record for this student and course.');
+      tx.set(ref, { ...snap.data(), status: 'revoked', revokedAtMs: t, revokedBy: admin.uid });
+      tx.create(db.collection(AUDIT).doc(randomId()), { type: 'entitlement_revoked', uid: targetUid, courseId, atMs: t, policyVersion: POLICY_VERSION, by: admin.uid, reason });
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Fail-closed check that a deletion request really exists. `evidenceRef` is a string an administrator types: by itself it proves
+   * NOTHING. This repository has no store of verified deletion requests, so unless a trusted verifier is wired in
+   * (`deps.verifyDeletionEvidence`, which production does NOT provide) the erasure is refused. The verifier must return exactly `true`.
+   */
+  async function requireVerifiedDeletionEvidence(evidenceRef, targetUid, adminUid) {
+    if (typeof deps.verifyDeletionEvidence !== 'function') throw new HttpError(403, 'evidence_not_verifiable', 'Deletion is blocked: there is no trusted way yet to confirm that a verified deletion request exists.');
+    let verdict;
+    try {
+      verdict = await deps.verifyDeletionEvidence({ evidenceRef, targetUid, adminUid });
+    } catch (err) {
+      throw new HttpError(503, 'evidence_check_unavailable', 'The deletion request could not be checked right now. Nothing was deleted.');
+    }
+    if (verdict !== true) throw new HttpError(403, 'evidence_not_verified', 'The deletion request could not be verified. Nothing was deleted.');
+  }
+
+  /**
+   * Erases the PAID-ACCESS records of one student and reduces the entitlement audit events about them (see entitlement.js).
+   * It is NOT a complete account deletion: Firebase Auth, consent records, watch time, notes and other collections are untouched.
+   *
+   * ALL of it happens in ONE transaction (delete the records, redact the audit events, write the per-request record and the
+   * completion event). It either happens completely or not at all, so a failure can never leave identifying audit data behind
+   * next to a deleted record, or the other way round; the request simply fails and can be repeated.
+   * The per-request record (entitlementErasures/{evidenceRef}) holds a one-way hash of the uid, never the uid itself. It makes the
+   * action idempotent (the same evidence for the same student is a no-op, so a repeat can never erase a newer grant) and stops one
+   * evidence reference from being reused for a different student.
+   */
+  async function adminEraseStudentEntitlements(admin, body) {
+    const targetUid = readId(body, 'targetUid');
+    const evidenceRef = readId(body, 'evidenceRef');
+    const reason = readReason(body);
+    await requireVerifiedDeletionEvidence(evidenceRef, targetUid, admin.uid);
+    const targetHash = crypto.createHash('sha256').update(targetUid).digest('hex');
+    const markerRef = db.collection(ent.ERASURES).doc(evidenceRef);
+    return db.runTransaction(async (tx) => {
+      // All reads first.
+      const marker = await tx.get(markerRef);
+      if (marker.exists) {
+        const m = marker.data();
+        if (m.targetHash !== targetHash) throw new HttpError(409, 'evidence_reused', 'This evidence reference was already used for a different student. Nothing was deleted.');
+        return { ok: true, alreadyCompleted: true, entitlementsDeleted: m.entitlementsDeleted, auditRedacted: m.auditRedacted, scope: 'paid_access_records_only' };
+      }
+      const records = await tx.get(db.collection(ent.ENTITLEMENTS).where('uid', '==', targetUid));
+      const events = await tx.get(db.collection(AUDIT).where('uid', '==', targetUid));
+      const toRedact = events.docs.filter((d) => ent.ENTITLEMENT_AUDIT_TYPES.includes(d.data().type)); // consent and other events keep their own rules
+      if (records.docs.length + toRedact.length > ent.MAX_ATOMIC_DOCS) throw new HttpError(409, 'too_large_for_one_step', 'This student has too many records to erase in one safe step. Nothing was deleted.');
+      // Then all writes.
+      records.docs.forEach((d) => tx.delete(db.collection(ent.ENTITLEMENTS).doc(d.id)));
+      toRedact.forEach((d) => tx.set(db.collection(AUDIT).doc(d.id), ent.redactEntitlementEvent(d.data())));
+      const t = now();
+      tx.set(markerRef, { targetHash, completedAtMs: t, by: admin.uid, entitlementsDeleted: records.docs.length, auditRedacted: toRedact.length });
+      tx.create(db.collection(AUDIT).doc(randomId()), { type: 'entitlement_erased', uid: null, courseId: null, atMs: t, policyVersion: POLICY_VERSION, by: admin.uid, reason, evidenceRef, entitlementsDeleted: records.docs.length, auditRedacted: toRedact.length });
+      return { ok: true, alreadyCompleted: false, entitlementsDeleted: records.docs.length, auditRedacted: toRedact.length, scope: 'paid_access_records_only' };
+    });
+  }
+
+  async function adminListEntitlements(admin, body) {
+    const reason = readReason(body);
+    const t = now();
+    const snap = await db.collection(ent.ENTITLEMENTS).get();
+    const rows = snap.docs.map((d) => d.data()).filter((x) => x && typeof x === 'object').map((x) => ({
+      uid: x.uid,
+      courseId: x.courseId,
+      status: x.status === 'active' && typeof x.expiresAtMs === 'number' && x.expiresAtMs > t ? 'active' : x.status === 'revoked' ? 'revoked' : 'expired',
+      expiresAtMs: typeof x.expiresAtMs === 'number' ? x.expiresAtMs : null,
+      grantedAtMs: typeof x.grantedAtMs === 'number' ? x.grantedAtMs : null,
+    })).sort((a, b) => (b.grantedAtMs || 0) - (a.grantedAtMs || 0));
+    await audit('entitlement_list_viewed', null, null, { by: admin.uid, reason, scopeKind: 'entitlement_list', resultCount: Math.min(rows.length, MAX_ROWS) });
+    return { ok: true, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+  }
+
+  // The single free demo lecture. It only lets the page show a clearly labelled, camera-free explanation. It never starts
+  // tracking, never stores anything about the student, and is not attendance. Removing the designation ends it at once.
+  const DEMO_REF = () => db.collection(ent.SETTINGS).doc('demo');
+
+  async function adminSetDemoLecture(admin, body) {
+    const lectureId = readId(body, 'lectureId');
+    const reason = readReason(body);
+    const lecture = await db.collection('lectures').doc(lectureId).get();
+    if (!lecture.exists || lecture.data().status !== 'published') throw new HttpError(409, 'lecture_not_published', 'The demo lecture must be a published lecture.');
+    const t = now();
+    await db.runTransaction(async (tx) => {
+      tx.set(DEMO_REF(), { lectureId, setBy: admin.uid, setAtMs: t }); // one document: choosing a new lecture replaces the old one
+      tx.create(db.collection(AUDIT).doc(randomId()), { type: 'demo_lecture_set', uid: null, courseId: null, atMs: t, policyVersion: POLICY_VERSION, by: admin.uid, reason, lectureId });
+    });
+    return { ok: true, lectureId };
+  }
+
+  async function adminClearDemoLecture(admin, body) {
+    const reason = readReason(body);
+    const t = now();
+    await db.runTransaction(async (tx) => {
+      tx.delete(DEMO_REF());
+      tx.create(db.collection(AUDIT).doc(randomId()), { type: 'demo_lecture_cleared', uid: null, courseId: null, atMs: t, policyVersion: POLICY_VERSION, by: admin.uid, reason });
+    });
+    return { ok: true };
+  }
+
+  /** Is THIS lecture the designated demo? Nothing about the student is read or written. The lecture must still be published. */
+  async function demoStatus(user, body) {
+    const lectureId = readId(body, 'lectureId');
+    const snap = await DEMO_REF().get();
+    if (!snap.exists || snap.data().lectureId !== lectureId) return { ok: true, demo: false };
+    const lecture = await db.collection('lectures').doc(lectureId).get();
+    if (!lecture.exists || lecture.data().status !== 'published') return { ok: true, demo: false };
+    return { ok: true, demo: true, label: 'Demonstration only. No camera is used and nothing is recorded or counted as attendance.' };
+  }
+
   return async function consentHandler(req, res) {
     try {
       if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { Allow: 'POST' });
@@ -473,6 +648,13 @@ function createConsentHandler(deps) {
         case 'eligibility': return send(res, 200, await eligibility(user, body));
         case 'record': return send(res, 200, await record(user, body));
         case 'revoke': return send(res, 200, await revoke(user, body));
+        case 'demo_status': return send(res, 200, await demoStatus(user, body));
+        case 'admin_grant_entitlement': return send(res, 200, await adminGrantEntitlement(user, body));
+        case 'admin_revoke_entitlement': return send(res, 200, await adminRevokeEntitlement(user, body));
+        case 'admin_erase_student_entitlements': return send(res, 200, await adminEraseStudentEntitlements(user, body));
+        case 'admin_list_entitlements': return send(res, 200, await adminListEntitlements(user, body));
+        case 'admin_set_demo_lecture': return send(res, 200, await adminSetDemoLecture(user, body));
+        case 'admin_clear_demo_lecture': return send(res, 200, await adminClearDemoLecture(user, body));
         case 'admin_verify_age': return send(res, 200, await adminVerifyAge(user, body));
         case 'admin_verify_guardian': return send(res, 200, await adminVerifyGuardian(user, body));
         case 'admin_withdraw_guardian': return send(res, 200, await adminWithdrawGuardian(user, body));
