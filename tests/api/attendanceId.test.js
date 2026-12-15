@@ -153,8 +153,8 @@ test('limits: the attendance limits equal the lecture-progress limits (they must
   assert.equal(att.MAX_SECONDS, ls.MAX_SECONDS);
   assert.equal(att.MAX_PLAYBACK_RATE, ls.MAX_PLAYBACK_RATE);
   assert.equal(att.SLACK_SECONDS, ls.SLACK_SECONDS);
-  assert.equal(att.CREDIT_SLACK_SECONDS, ls.CREDIT_SLACK_SECONDS);
-  assert.equal(att.COVER_SLACK_SECONDS, ls.COVER_SLACK_SECONDS);
+  assert.equal(att.BUDGET_SLACK_SECONDS, ls.BUDGET_SLACK_SECONDS);
+  assert.equal(att.COVERAGE_MARGIN_SECONDS, ls.COVERAGE_MARGIN_SECONDS);
 });
 
 test('client features: only a well-formed list is accepted, and only "visibility_v1" makes a session visibility-aware', () => {

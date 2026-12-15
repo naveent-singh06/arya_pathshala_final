@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createLectureSessionHandler } = require('../../api/_lib/lectureSession');
+const { createLectureSessionHandler, BUDGET_SLACK_SECONDS } = require('../../api/_lib/lectureSession');
 const { MockRes } = require('./helpers');
 const { FakeDb } = require('./fakeDb');
 
@@ -238,7 +238,8 @@ test('several sessions at the same time cannot add up to more than real time (pa
   assert.equal(p.coveredSeconds, 100); // only the first claim was believed
   assert.deepEqual(p.ranges, [{ s: 0, e: 100 }]); // stored as maps: Firestore cannot hold an array inside an array
   assert.equal(p.coverageRejections, 2);
-  assert.ok(p.watchedSecondsTotal <= 100 + 2 * 2 + 2 * 3, `watch time ${p.watchedSecondsTotal} outran the clock`);
+  // 62 real seconds in all: at most 2 x 62 plus ONE fixed slack, however many sessions saved (the old bound counted a 3 s slack per save).
+  assert.ok(p.watchedSecondsTotal <= 2 * 62 + BUDGET_SLACK_SECONDS, `watch time ${p.watchedSecondsTotal} outran the clock`);
   assert.equal(p.completed, false);
 });
 

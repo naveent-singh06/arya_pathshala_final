@@ -11,6 +11,44 @@ const MAX_STORED_RANGES = 400; // after merging, stored per student and lecture
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+// ---------- the shared time budget (one per student and lecture) ----------
+// Credit for watched video can never outrun real time: `budgetSeconds` grows at most BUDGET_RATE x the real time that has passed,
+// counted ONCE however many sessions are open at the same time, and what has been credited can never exceed it plus ONE fixed slack.
+// The slack is not added again on every save, so the number of saves or parallel sessions cannot add to it.
+const BUDGET_SLACK_SECONDS = 10; // one-off tolerance for timer jitter, in total per student and lecture (not per save)
+const COVERAGE_MARGIN_SECONDS = 5; // one-off tolerance between stored coverage and credited watch time (0.1 s rounding)
+const MERGE_GAP_SECONDS = 0.5; // mergeRanges joins ranges up to this far apart, which adds that gap to the union
+
+/**
+ * The budget after real time up to `t`. Pure. Real time is counted from the later of (the budget clock, the session start), so time
+ * that two sessions share is counted once and a gap between sittings (days later) earns nothing.
+ *  - `stored` is { seconds, clockMs } from the progress document (both finite), otherwise the document is "legacy" or missing: the
+ *    budget starts as exactly what that document already credited (`legacy.usedSeconds`), and the clock at its last credit.
+ *    So an older document is never given extra room, and nothing has to be migrated.
+ *  - `hiddenSeconds` (attendance only) is time the browser said the page was hidden; it earns nothing.
+ */
+function accrueBudget({ stored, legacy, startedAtMs, t, rate, hiddenSeconds = 0 }) {
+  const hasStored = !!stored && Number.isFinite(stored.seconds) && Number.isFinite(stored.clockMs) && stored.seconds >= 0 && stored.clockMs >= 0;
+  const seconds0 = hasStored ? stored.seconds : Math.max(0, Number(legacy && legacy.usedSeconds) || 0);
+  const clock0 = hasStored ? stored.clockMs : Math.max(0, Number(legacy && legacy.lastCreditAtMs) || 0);
+  const from = Math.max(clock0, Number(startedAtMs) || 0);
+  const wall = Math.max(0, (t - from) / 1000);
+  const counted = Math.max(0, wall - Math.min(Math.max(0, Number(hiddenSeconds) || 0), wall));
+  return { seconds: Math.round((seconds0 + counted * rate) * 1000) / 1000, clockMs: Math.max(clock0, t) };
+}
+
+/** How much more can be credited right now: budget + the one-off slack - what is already credited. */
+const budgetRemaining = (budgetSeconds, usedSeconds) => Math.max(0, budgetSeconds + BUDGET_SLACK_SECONDS - usedSeconds);
+
+/**
+ * Whether newly merged coverage is believable. No growth is always fine (an overlap or a replay claims nothing new). Growth must fit in
+ * the remaining budget, and the whole union cannot be longer than the credited watch time (+ the one-off margin and merge gaps).
+ */
+function coverageAllowed({ growth, remaining, mergedLength, mergedCount, watchedTotal }) {
+  if (growth <= 0) return true;
+  return growth <= remaining && mergedLength <= watchedTotal + COVERAGE_MARGIN_SECONDS + MERGE_GAP_SECONDS * mergedCount;
+}
+
 /**
  * Stored ranges that cannot be trusted (not a list, a bad entry, a mix of shapes, or more than MAX_STORED_RANGES). Raised instead of
  * guessing: a coverage worked out from a damaged or cut-down list would be wrong, so the caller stops before anything is written.
@@ -132,4 +170,4 @@ function percentOf(coveredSeconds, durationSeconds) {
 const isComplete = (coveredSeconds, watchedTotal, durationSeconds) =>
   durationSeconds > 0 && coveredSeconds >= COMPLETE_FRACTION * durationSeconds && watchedTotal >= COMPLETE_FRACTION * durationSeconds;
 
-module.exports = { MAX_DURATION_SECONDS, COMPLETE_FRACTION, MAX_RANGES, MAX_STORED_RANGES, StoredRangesError, mergeRanges, totalLength, readRanges, toStored, fromStored, clipRanges, parseDurationText, percentOf, isComplete };
+module.exports = { BUDGET_SLACK_SECONDS, COVERAGE_MARGIN_SECONDS, MERGE_GAP_SECONDS, accrueBudget, budgetRemaining, coverageAllowed, MAX_DURATION_SECONDS, COMPLETE_FRACTION, MAX_RANGES, MAX_STORED_RANGES, StoredRangesError, mergeRanges, totalLength, readRanges, toStored, fromStored, clipRanges, parseDurationText, percentOf, isComplete };

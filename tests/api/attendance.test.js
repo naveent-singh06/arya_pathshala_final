@@ -70,7 +70,7 @@ const stored = (pairs) => pairs.map(([s, e]) => ({ s, e }));
 const records = (ctx) => [...ctx.db.data.entries()].filter(([k]) => k.startsWith('attendanceRecords/'));
 const recordFor = (ctx, uid = 'alice', lecture = 'L1') => ctx.db.data.get(`attendanceRecords/${att.attendanceId(uid, lecture)}`);
 const progressDoc = (ctx, uid = 'alice') => ctx.db.data.get(`lectureProgress/${uid}_L1`);
-const ELIGIBLE_FIELDS = ['eligibleRanges', 'eligibleCoveredSeconds', 'eligibleWatchedSecondsTotal', 'lastEligibleCreditAtMs', 'eligibleRejections'];
+const ELIGIBLE_FIELDS = ['eligibleRanges', 'eligibleCoveredSeconds', 'eligibleWatchedSecondsTotal', 'lastEligibleCreditAtMs', 'eligibleRejections', 'eligibleBudgetSeconds', 'eligibleBudgetClockMs'];
 const withoutEligible = (doc) => Object.fromEntries(Object.entries(doc).filter(([k]) => !ELIGIBLE_FIELDS.includes(k)));
 
 // ================= eligible watch time =================
@@ -175,18 +175,19 @@ test('visible ranges that were never played are refused even when their length a
   assert.equal(progressDoc(ctx), undefined);
 });
 
-test('time reported hidden is also taken off the credit allowance that all of a student\'s sessions share', async () => {
+test('time reported hidden is also taken off the time budget that all of a student\'s sessions share', async () => {
   const ctx = setup();
   const a = await startAware(ctx);
   const b = await startAware(ctx);
-  assert.equal((await save(ctx, a, { wall: 100, watched: 100, covered: [[0, 100]], eligible: 100, eligibleRanges: [[0, 100]] })).status, 200);
+  // Session A uses ALL of the budget its 100 real seconds earned (2x speed = 200 seconds), so nothing is banked.
+  assert.equal((await save(ctx, a, { wall: 100, watched: 200, covered: [[0, 200]], eligible: 200, eligibleRanges: [[0, 200]] })).status, 200);
   // 60 real seconds later session B (open since the start) says 50 of its seconds were hidden, then claims 60 NEW visible seconds.
-  // Per session that is plausible; against the shared clock only 10 visible seconds (x2 + 3) were available.
-  assert.equal((await save(ctx, b, { wall: 60, watched: 60, covered: [[200, 260]], eligible: 60, eligibleRanges: [[200, 260]], hidden: 50 })).status, 200);
+  // Per session that is plausible; against the shared budget only 10 visible seconds (x2 = 20, plus the one-off slack of 10) were available.
+  assert.equal((await save(ctx, b, { wall: 60, watched: 60, covered: [[300, 360]], eligible: 60, eligibleRanges: [[300, 360]], hidden: 50 })).status, 200);
   const p = progressDoc(ctx);
-  assert.deepEqual(p.eligibleRanges, stored([[0, 100]]));
+  assert.deepEqual(p.eligibleRanges, stored([[0, 200]]));
   assert.equal(p.eligibleRejections, 1);
-  assert.ok(p.eligibleWatchedSecondsTotal <= 100 + 23, `eligible time ${p.eligibleWatchedSecondsTotal}`);
+  assert.ok(p.eligibleWatchedSecondsTotal <= 200 + 2 * 10 + att.BUDGET_SLACK_SECONDS, `eligible time ${p.eligibleWatchedSecondsTotal}`);
 });
 
 test('duplicate ticks do not inflate eligible time or coverage', async () => {
@@ -238,7 +239,9 @@ test('several sessions at once cannot add up to more eligible time than the cloc
   assert.equal(p.eligibleCoveredSeconds, 100); // only the first claim was believed
   assert.deepEqual(p.eligibleRanges, stored([[0, 100]]));
   assert.equal(p.eligibleRejections, 2);
-  assert.ok(p.eligibleWatchedSecondsTotal <= 110, `eligible time ${p.eligibleWatchedSecondsTotal} outran the clock`);
+  // 62 real seconds have passed in all: at most 2 x 62 plus ONE fixed slack, however many sessions saved (this was 110 only because the
+  // earlier rule ignored time the first session left unclaimed; the new budget banks it, so the honest bound is 2 x elapsed + slack).
+  assert.ok(p.eligibleWatchedSecondsTotal <= 2 * 62 + att.BUDGET_SLACK_SECONDS, `eligible time ${p.eligibleWatchedSecondsTotal} outran the clock`);
   assert.equal(records(ctx).length, 0);
 });
 

@@ -31,11 +31,12 @@ const PROGRESS_COLLECTION = 'lectureProgress';
 const progressId = (uid, lectureId) => `${uid}_${lectureId}`;
 const MAX_PROGRESS_ROWS = 200;
 const MAX_ENROLLED_BATCH_READS = 100; // the most enrolled batches read inside one attendance decision
-// Credit for newly covered video can never outrun real time: at most 2x playback speed since the last credit
-// (or since the session began), plus a few seconds of timer jitter. This holds across ALL of a student's sessions
-// for a lecture, so opening several tabs or sessions at once cannot add up to more than the clock allows.
-const CREDIT_SLACK_SECONDS = 3;
-const COVER_SLACK_SECONDS = 5;
+// Credit for newly covered video can never outrun real time. One time budget per student and lecture (stored in the progress
+// document, updated in the same transaction) grows at most 2x playback speed with the real time that has passed, counted once
+// however many sessions are open, and total credit is capped at that budget plus ONE fixed slack (not a slack per save), so
+// neither many tabs nor many saves can add up to more than the clock allows. See watchCoverage.accrueBudget.
+const BUDGET_SLACK_SECONDS = cov.BUDGET_SLACK_SECONDS;
+const COVERAGE_MARGIN_SECONDS = cov.COVERAGE_MARGIN_SECONDS;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const SESSION_ID_RE = /^[a-f0-9]{32}$/;
 
@@ -199,22 +200,30 @@ const publicState = (s) => ({ ok: true, status: s.status, watchedSeconds: s.watc
  *    can never be completed (completionStatus 'duration_not_configured').
  *  - COMPLETE also needs the union of the parts really played to cover 90% of that Duration, plus as much credited
  *    watch time. Seeking to the end or replaying one minute many times never gets there. Never taken back.
- *  - New coverage and watch time are credited at most at 2x real time since the last credit (or the session start),
- *    across every session of that student and lecture. Coverage that outruns the clock is ignored, not stored.
+ *  - New coverage and watch time are credited from ONE time budget per student and lecture: it grows at most 2x real time (counted
+ *    once, however many sessions are open) and total credit is capped at it plus a single fixed slack, never a slack per save.
+ *    Coverage that outruns the budget is ignored, not stored.
  */
 function nextProgress({ prev, session, user, watchedDelta, coveredIn, adminDuration, position, t }) {
   const duration = adminDuration || 0;
-  const baselineMs = Math.max((prev && prev.lastCreditAtMs) || 0, session.startedAtMs || 0);
-  const allowance = Math.max(0, ((t - baselineMs) / 1000) * MAX_PLAYBACK_RATE) + CREDIT_SLACK_SECONDS;
+  const used = prev ? Math.max(0, Number(prev.watchedSecondsTotal) || 0) : 0;
+  const budget = cov.accrueBudget({
+    stored: prev ? { seconds: prev.budgetSeconds, clockMs: prev.budgetClockMs } : null,
+    legacy: { usedSeconds: used, lastCreditAtMs: prev && prev.lastCreditAtMs },
+    startedAtMs: session.startedAtMs,
+    t,
+    rate: MAX_PLAYBACK_RATE,
+  });
+  const remaining = cov.budgetRemaining(budget.seconds, used);
 
   const prevRanges = cov.fromStored(prev ? prev.ranges : undefined); // throws StoredRangesError on a damaged list: nothing is computed or written from it
   const merged = cov.mergeRanges([...prevRanges, ...coveredIn]);
   const growth = cov.totalLength(merged) - cov.totalLength(prevRanges);
-  const coverageOk = merged.length <= cov.MAX_STORED_RANGES && growth <= Math.min(allowance, Math.max(0, watchedDelta) + COVER_SLACK_SECONDS);
+  const watchedCredit = Math.min(Math.max(0, watchedDelta), remaining);
+  const watchedSecondsTotal = Math.min(MAX_SECONDS * 20, Math.round((used + watchedCredit) * 10) / 10);
+  const coverageOk = merged.length <= cov.MAX_STORED_RANGES
+    && cov.coverageAllowed({ growth, remaining, mergedLength: cov.totalLength(merged), mergedCount: merged.length, watchedTotal: watchedSecondsTotal });
   const ranges = coverageOk ? merged : prevRanges;
-
-  const watchedCredit = Math.min(Math.max(0, watchedDelta), allowance);
-  const watchedSecondsTotal = Math.min(MAX_SECONDS * 20, Math.round(((prev ? prev.watchedSecondsTotal || 0 : 0) + watchedCredit) * 10) / 10);
   const coveredSeconds = duration > 0 ? cov.totalLength(cov.clipRanges(ranges, duration)) : 0;
 
   const wasCompleted = !!(prev && prev.completed);
@@ -239,6 +248,8 @@ function nextProgress({ prev, session, user, watchedDelta, coveredIn, adminDurat
     firstWatchedAtMs: (prev && prev.firstWatchedAtMs) || t,
     lastWatchedAtMs: t,
     lastCreditAtMs: t,
+    budgetSeconds: budget.seconds, // server-only: the shared time budget (see watchCoverage.accrueBudget)
+    budgetClockMs: budget.clockMs,
     coverageRejections: ((prev && prev.coverageRejections) || 0) + (coverageOk ? 0 : 1),
     updatedAtMs: t,
   };
@@ -631,7 +642,7 @@ module.exports = {
   MAX_SECONDS,
   MAX_PLAYBACK_RATE,
   SLACK_SECONDS,
-  CREDIT_SLACK_SECONDS,
-  COVER_SLACK_SECONDS,
+  BUDGET_SLACK_SECONDS,
+  COVERAGE_MARGIN_SECONDS,
   SESSION_TTL_MS,
 };

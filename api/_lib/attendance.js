@@ -32,8 +32,8 @@ const FLAG_NAME = 'ATTENDANCE_WATCH_PROGRESS_ENABLED';
 // The same limits the lecture-progress code applies (parity is tested in tests/api/attendanceEligibility.test.js).
 const MAX_SECONDS = 12 * 60 * 60;
 const MAX_PLAYBACK_RATE = 2;
-const CREDIT_SLACK_SECONDS = 3;
-const COVER_SLACK_SECONDS = 5;
+const BUDGET_SLACK_SECONDS = cov.BUDGET_SLACK_SECONDS;
+const COVERAGE_MARGIN_SECONDS = cov.COVERAGE_MARGIN_SECONDS;
 const SLACK_SECONDS = 10;
 const SUBSET_TOLERANCE_SECONDS = 1; // eligible ranges are rounded to 0.1 s on the way in; this absorbs that and merge gaps
 
@@ -110,7 +110,7 @@ function readEligibleEvidence(body, { watched, coveredIn }) {
 
 // ---------- eligible watch time (Option A: separate from lecture progress) ----------
 
-const ELIGIBLE_PROGRESS_FIELDS = ['eligibleRanges', 'eligibleCoveredSeconds', 'eligibleWatchedSecondsTotal', 'lastEligibleCreditAtMs', 'eligibleRejections'];
+const ELIGIBLE_PROGRESS_FIELDS = ['eligibleRanges', 'eligibleCoveredSeconds', 'eligibleWatchedSecondsTotal', 'lastEligibleCreditAtMs', 'eligibleRejections', 'eligibleBudgetSeconds', 'eligibleBudgetClockMs'];
 
 /** The eligible fields of an existing progress document, so a full rewrite of that document never loses them. */
 function carryEligible(prev) {
@@ -121,9 +121,9 @@ function carryEligible(prev) {
 
 /**
  * Eligible coverage and eligible watch time, kept apart from the lecture-progress numbers (which are not changed by this).
- * Same principles as nextProgress: credit is capped at 2x real time since the last eligible credit (or the session start)
- * across ALL of a student's sessions of the lecture; time the browser reports as hidden is taken off that allowance;
- * coverage that outruns the allowance is ignored and counted, not stored.
+ * Same principles as nextProgress: one shared time budget (2x real time, counted once across ALL of a student's sessions of the lecture,
+ * plus a single fixed slack, never a slack per save); time the browser reports as hidden earns no budget;
+ * coverage that outruns the budget is ignored and counted, not stored.
  *
  * `session.eligibleWatchedSeconds` / `session.hiddenSecondsReported` are what this session already reported; both only ever
  * grow, so a late older save cannot lower them.
@@ -152,19 +152,25 @@ function nextEligible({ prev, session, evidence, adminDuration, t, creditEligibl
     };
   }
 
-  const baselineMs = Math.max(p.lastEligibleCreditAtMs || 0, session.startedAtMs || 0);
-  const wallSeconds = Math.max(0, (t - baselineMs) / 1000);
-  const visibleSeconds = Math.max(0, wallSeconds - Math.min(Math.max(0, hiddenDelta), wallSeconds));
-  const allowance = visibleSeconds * MAX_PLAYBACK_RATE + CREDIT_SLACK_SECONDS;
+  const used = Math.max(0, Number(p.eligibleWatchedSecondsTotal) || 0);
+  const budget = cov.accrueBudget({
+    stored: { seconds: p.eligibleBudgetSeconds, clockMs: p.eligibleBudgetClockMs },
+    legacy: { usedSeconds: used, lastCreditAtMs: p.lastEligibleCreditAtMs },
+    startedAtMs: session.startedAtMs,
+    t,
+    rate: MAX_PLAYBACK_RATE,
+    hiddenSeconds: hiddenDelta, // time the browser says the page was hidden earns nothing
+  });
+  const remaining = cov.budgetRemaining(budget.seconds, used);
 
   const prevRanges = cov.fromStored(p.eligibleRanges); // throws StoredRangesError on a damaged list: nothing is computed or written from it
   const merged = cov.mergeRanges([...prevRanges, ...evidence.eligibleRanges]);
   const growth = cov.totalLength(merged) - cov.totalLength(prevRanges);
-  const coverageOk = merged.length <= cov.MAX_STORED_RANGES && growth <= Math.min(allowance, Math.max(0, watchedDelta) + COVER_SLACK_SECONDS);
+  const credit = Math.min(Math.max(0, watchedDelta), remaining);
+  const total = Math.min(MAX_SECONDS * 20, Math.round((used + credit) * 10) / 10);
+  const coverageOk = merged.length <= cov.MAX_STORED_RANGES
+    && cov.coverageAllowed({ growth, remaining, mergedLength: cov.totalLength(merged), mergedCount: merged.length, watchedTotal: total });
   const ranges = coverageOk ? merged : prevRanges;
-
-  const credit = Math.min(Math.max(0, watchedDelta), allowance);
-  const total = Math.min(MAX_SECONDS * 20, Math.round(((p.eligibleWatchedSecondsTotal || 0) + credit) * 10) / 10);
   const duration = adminDuration || 0;
   const covered = duration > 0 ? cov.totalLength(cov.clipRanges(ranges, duration)) : 0;
 
@@ -174,6 +180,8 @@ function nextEligible({ prev, session, evidence, adminDuration, t, creditEligibl
       eligibleCoveredSeconds: covered,
       eligibleWatchedSecondsTotal: total,
       lastEligibleCreditAtMs: t,
+      eligibleBudgetSeconds: budget.seconds, // server-only shared time budget (see watchCoverage.accrueBudget)
+      eligibleBudgetClockMs: budget.clockMs,
       eligibleRejections: (p.eligibleRejections || 0) + (coverageOk ? 0 : 1),
     },
     sessionFields: { eligibleWatchedSeconds: eligibleWatched, hiddenSecondsReported: hidden },
@@ -446,8 +454,8 @@ module.exports = {
   FLAG_NAME,
   MAX_SECONDS,
   MAX_PLAYBACK_RATE,
-  CREDIT_SLACK_SECONDS,
-  COVER_SLACK_SECONDS,
+  BUDGET_SLACK_SECONDS,
+  COVERAGE_MARGIN_SECONDS,
   SLACK_SECONDS,
   attendanceEnabled,
   attendanceId,

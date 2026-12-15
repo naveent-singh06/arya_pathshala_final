@@ -42,8 +42,8 @@ Note: the approved-decisions list that started this phase says "five decisions" 
 | Watching sessions | `lectureSessions`: one per browser viewing, created by `start`. **This is not a class session**, so the new code uses the word `occurrence`. | `lectureSession.js` `start()`, `COLLECTION` |
 | Completion rule | `coveredSeconds >= 0.9 * duration` AND `watchedTotal >= 0.9 * duration`. Never taken back (`wasCompleted ||`). | `api/_lib/watchCoverage.js` `isComplete`, `COMPLETE_FRACTION`; `lectureSession.js` `nextProgress` |
 | Duration | Only the admin-entered `lecture.duration` (`mm:ss` or `h:mm:ss`, 10 s to 12 h) via `parseDurationText`. A browser `durationSeconds` is validated but ignored. | `watchCoverage.js`; `lectureSession.js` `update()` |
-| Crediting cap | New credit is at most `2 x real seconds since lastCreditAtMs (or session start) + 3 s`, shared across all of a student's sessions of that lecture. Coverage growth is also limited to `watchedDelta + 5 s`. | `nextProgress`, `CREDIT_SLACK_SECONDS`, `COVER_SLACK_SECONDS`, `MAX_PLAYBACK_RATE` |
-| Per-save checks | Session owned by token uid; not ended; not older than 24 h; `watched <= elapsed*2 + 10 s`; `coveredRanges` union not longer than `watched + slack`; saves at most every 2 s per session (in-memory limiter). | `update()`, `createLimiter` |
+| Crediting cap | One shared **time budget** per student and lecture (`budgetSeconds`, `budgetClockMs` on the progress document). It grows at most `2 x` the real time that has passed, counted once however many sessions are open; total credit is capped at `budget + 10 s` (ONE fixed slack, `BUDGET_SLACK_SECONDS`, never a slack per save). New coverage must fit in the remaining budget and the whole union may not be longer than the credited watch time (+ `COVERAGE_MARGIN_SECONDS` 5 s and 0.5 s per stored range for merge gaps). See "Phase 1.3" below. | `nextProgress`, `watchCoverage.accrueBudget`, `budgetRemaining`, `coverageAllowed`, `MAX_PLAYBACK_RATE` |
+| Per-save checks | Session owned by token uid; not ended; not older than 24 h; `watched <= elapsed*2 + 10 s`; the ranges sent in one request add up to at most `watched + 10 s + 0.2 s per range` (else 400); new coverage is stored only if its growth fits in the remaining shared time budget AND the whole stored union is not longer than the credited watch time `+ 5 s` (`COVERAGE_MARGIN_SECONDS`, once) `+ 0.5 s per stored range` (the merge-gap allowance), otherwise it is ignored and counted in `coverageRejections` (an overlap or replay that grows nothing is always accepted); saves at most every 2 s per session (in-memory limiter). | `update()`, `createLimiter` |
 | Atomicity | `update()` runs one `db.runTransaction`: reads session and progress, then `tx.update(session)` and `tx.set(progress)`. All reads precede writes. | `lectureSession.js` `update()` |
 | Revalidation | Every save re-reads lecture, parents and course; unpublished or free-again content refuses the save (403 `tracking_revoked`). | `loadLectureContext(db, uid, id, {withBatches:false})` |
 | Enrollment | Student self-writes `{classId, enrolledAt}`; rules only require a real, published batch of that course. They can join and leave freely. | `src/cms/userData.js` `useEnrollments`; `firestore.rules` `users/{uid}/enrollments` |
@@ -92,11 +92,14 @@ Server-side validation (all existing, all kept):
 - **Duration** comes only from `lecture.duration`. Missing or invalid means `completionStatus = duration_not_configured`
   and no attendance, whatever the browser claims.
 - **Seeking.** `watchTimer` credits nothing for a position jump larger than wall time x rate + 2 s, and the server accepts
-  coverage only up to `watchedDelta + 5 s`, so jumping to the end adds no coverage.
-- **Playback speed.** Credit is capped at 2x real time (`MAX_PLAYBACK_RATE`) since the last credit across all sessions.
-- **Repeated requests.** Re-sending the same ranges adds nothing (the union does not grow); `watchedSecondsTotal` is bounded by the clock allowance.
-- **Concurrency.** `lastCreditAtMs` is shared per student and lecture, so N parallel sessions cannot add up to more than
-  real time; progress is updated inside a transaction.
+  new coverage only if it fits in the remaining shared time budget and the union stays within the credited watch time, so
+  jumping to the end adds no coverage.
+- **Playback speed.** The shared time budget grows at most 2x real time (`MAX_PLAYBACK_RATE`), counted once across all sessions, and
+  credit never exceeds it plus one fixed 10 s slack.
+- **Repeated requests.** Re-sending the same ranges adds nothing (the union does not grow); `watchedSecondsTotal` is bounded by the time budget.
+- **Concurrency.** The time budget is stored per student and lecture and updated in the same transaction, so N parallel sessions
+  cannot add up to more than 2x real time plus the one fixed slack (before Phase 1.3 a 3 s slack was added on every save, which let
+  parallel sessions reach about 4x with 3 sessions and 8x with 9); progress is updated inside a transaction.
 
 Attendance trigger **(proposed)**: inside the same transaction, when the evaluated state is complete and no attendance
 record exists. See sections C (which numbers are evaluated) and F (how it is written).
@@ -124,8 +127,8 @@ Rule: **no eligible credit for time during which `document.visibilityState === '
   (cumulative visible playing seconds of the session), `eligibleRanges` (the parts of the video played while visible) and
   `hiddenSeconds` (cumulative hidden seconds). Malformed values are `400 invalid_request`; `hiddenSeconds` only ever grows
   (a late older, smaller value is kept at the larger one, not refused).
-- The credit allowance in `nextProgress` becomes `(wallSeconds - deltaHidden) x 2 + slack`, where `deltaHidden` is the
-  growth of reported hidden time since the last save, clamped to `[0, wallSeconds]`. A client that reports hidden time gets
+- The eligible time budget (`nextEligible`) grows by `(wallSeconds - deltaHidden) x 2`, where `deltaHidden` is the
+  growth of reported hidden time since the last save, clamped to `[0, wallSeconds]`; the same single 10 s slack applies. A client that reports hidden time gets
   no credit for it; a client that over-reports hides only its own credit.
 - Sessions record `visibilityAware: true` only when `start` carried `visibility_v1`. **Attendance is evaluated only from
   visibility-aware sessions** (section F), so old cached clients cannot create attendance.
@@ -400,9 +403,9 @@ card, admin report, admin navigation, correction UI or client change exists yet.
 - **Evidence and eligible counters (Option A).** A visibility-aware save may carry `eligibleWatchedSeconds`, `eligibleRanges`,
   `hiddenSeconds`. The server requires: eligible time is not more than total watch time; eligible ranges are not longer than the eligible
   time and lie inside the validated `coveredRanges`; hidden time is not more than the session age; visible time is not more than
-  `(session age - hidden) x 2 + 10 s`. Credit is then limited like lecture progress, but from a separate baseline
-  (`lastEligibleCreditAtMs`) with the hidden time taken off, across all sessions. Stored on `lectureProgress`: `eligibleRanges`,
-  `eligibleCoveredSeconds`, `eligibleWatchedSecondsTotal`, `lastEligibleCreditAtMs`, `eligibleRejections`. The existing progress
+  `(session age - hidden) x 2 + 10 s`. Credit is then limited like lecture progress (a shared time budget), but from a separate budget
+  (`eligibleBudgetSeconds`, `eligibleBudgetClockMs`) with the hidden time earning nothing, across all sessions. Stored on `lectureProgress`: `eligibleRanges`,
+  `eligibleCoveredSeconds`, `eligibleWatchedSecondsTotal`, `lastEligibleCreditAtMs`, `eligibleRejections`, `eligibleBudgetSeconds`, `eligibleBudgetClockMs`. The existing progress
   fields are computed by the unchanged `nextProgress` and are identical with the flag ON or OFF (tested).
 - **Decision.** `cov.isComplete(eligibleCovered, eligibleWatched, duration)`: the same function and the same 90%. A client "completed"
   flag, percentage or attendance field is never read.
@@ -499,6 +502,43 @@ The first design stored watch ranges as `[[start, end], ...]`; the real emulator
   every write, so this cannot be hidden again. Before the fix, that strictness made 59 of 376 API tests fail.
 - **Emulator tests (run only in CI):** the completing `end` request, and a save followed by an `end`, must store all three fields as maps and
   read them back exactly (`tests/rules/attendanceTransaction.emulator.test.js`).
+
+### Phase 1.3: shared time budget (parallel-session credit fix; feature still OFF)
+
+**Problem found in review.** Credit used to be `2 x (time since the last credit) + 3 s` on EVERY save (and coverage `+ 5 s` per save). With
+several sessions open the saves multiply, so the slack multiplied too: crafted API requests (never a normal player) could credit about
+4.1x real time with 3 parallel sessions and 8.4x with 9 (measured on the pure credit function, not on a real server).
+
+**Invariant now.** For one student and one lecture, total credited watch time (and, separately, the eligible counters) is at most
+`2 x (real time covered by any open session, counted once) + 10 s`.
+
+- `budgetSeconds` / `budgetClockMs` are stored on the progress document (`eligibleBudgetSeconds` / `eligibleBudgetClockMs` for the eligible
+  counters). They are server-only: never sent to the browser, never writable from a browser.
+- On every save the budget grows by `2 x (t - max(budgetClockMs, session start))`. Real time that two sessions share is counted once, and a
+  gap between sittings (for example days) earns nothing. Hidden time reported by a visibility-aware client earns nothing.
+- Credit this save = `min(new watched time, budget + 10 s - already credited)`. The 10 s slack (`BUDGET_SLACK_SECONDS`) is a one-off total
+  for the lecture, not per save.
+- New coverage is accepted only if it fits in the remaining budget AND the whole union is not longer than the credited watch time plus
+  `COVERAGE_MARGIN_SECONDS` (5 s, once) plus 0.5 s per stored range (the gap `mergeRanges` closes). An overlap or replay adds nothing and
+  is not counted as suspicious.
+- A document without these fields (written before Phase 1.3) starts with a budget equal to what it already credited and its clock at its
+  last credit, so it gets no extra room and nothing has to be migrated. A damaged value is treated as missing.
+- Everything happens inside the existing `runTransaction` (read progress, compute, `tx.set`), so a conflicting save retries from the fresh
+  document.
+
+**Accepted limitations.**
+- *Budget banking.* Unused budget carries over, so a student can be idle and then credit up to 2x the real time of all their sessions
+  together (as one session could before). The server cannot tell "paused" from "watching". Banking is deliberate: it keeps honest viewers
+  with timer jitter or 1x playback from being refused.
+- *Merge-gap margin.* Up to 0.5 s per stored range (at most 400 ranges, about 200 s) of coverage can be "free" once; it does not grow with
+  the number of saves.
+- *No clawback.* A progress document that was already inflated before this change keeps its credit.
+- *Tests.* Concurrency is tested with the in-memory `FakeDb`, which models conflicts between interleaved requests in one process. It does not
+  prove behaviour on a real Firestore server. The per-session 2 s save limiter is in memory and per server instance; the budget itself is in
+  Firestore and does not depend on it.
+- Tests: `tests/api/lectureProgressBudget.test.js` (1, 3 and 9 sessions, greedy and optimal attackers, high-frequency saves, repeats, replays,
+  seeking, legitimate 1x and 2x playback, pause and resume, two sittings days apart, legacy documents, conflicts) plus the attendance and
+  lecture-progress tests.
 
 ### Limitations (L1 to L7, accepted)
 L1 hidden time is client-reported; L2 no proof of presence, attention or identity; L3 join time is not verified; L4 legacy lectures are
