@@ -3,6 +3,7 @@ import { parseDrive } from '../cms/drive';
 import { normalizeLink, PLATFORMS } from '../cms/links';
 import { DIFFICULTIES, RESOURCE_TYPES } from '../cms/model';
 import { normalizeSetting } from '../engagement/monitoring';
+import { parseDurationText } from '../engagement/lectureDuration';
 
 // Monitoring choices for a batch or a lecture. They only matter for a course marked Paid.
 const INHERIT_OPTIONS = (parent) => [
@@ -96,7 +97,7 @@ export const MANAGERS = {
       { key: 'title', label: 'Lecture title', type: 'text', required: true },
       { key: 'teacherName', label: 'Teacher name', type: 'text' },
       { key: 'youtubeUrl', label: 'YouTube link', type: 'text', required: true, help: 'Paste a watch, youtu.be, live or embed link.' },
-      { key: 'duration', label: 'Duration (optional)', type: 'text', help: 'For example 24:30' },
+      { key: 'duration', label: 'Duration (needed for completion tracking)', type: 'text', help: 'Minutes:seconds or hours:minutes:seconds, for example 24:30 or 1:05:00. Without a valid duration students can still watch, but the lecture can never be marked completed.' },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'monitoring', label: 'Lecture monitoring', type: 'select', options: INHERIT_OPTIONS('batch'), help: MONITORING_HELP },
       { key: 'order', label: 'Lecture number / order', type: 'number', help: 'A topic can have any number of lectures. Lower numbers show first.' },
@@ -107,6 +108,7 @@ export const MANAGERS = {
       const yt = parseYouTube(form.youtubeUrl);
       if (!yt.ok) errors.youtubeUrl = yt.error;
       if (text(form.duration).length > 30) errors.duration = 'Keep duration short, like 24:30.';
+      else if (text(form.duration) && parseDurationText(text(form.duration)) === null) errors.duration = 'Use minutes:seconds or hours:minutes:seconds, like 24:30 or 1:05:00 (between 10 seconds and 12 hours).';
       return {
         errors,
         data: {

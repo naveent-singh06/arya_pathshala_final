@@ -223,7 +223,13 @@ describe('firestore.rules (static checks; not run against the emulator)', () => 
     const block = rules.slice(rules.indexOf(`match /${c}/{id}`));
     const body = block.slice(0, block.indexOf('}\n') + 1);
     expect(body).toMatch(/allow read: if isAdmin\(\) \|\| \(signedIn\(\) && resource\.data\.status == 'published'\)/);
-    expect(body).toMatch(/allow create, update: if isAdmin\(\)/);
+    if (c === 'lectures') {
+      // lectures write publication times: the rule is split so publishedAt / unpublishedAt can only be the server clock
+      expect(body).toMatch(/allow create: if isAdmin\(\) && validLecture\(request\.resource\.data\) && validPublicationOnCreate\(request\.resource\.data\)/);
+      expect(body).toMatch(/allow update: if isAdmin\(\) && validLecture\(request\.resource\.data\) && validPublicationOnUpdate\(resource\.data, request\.resource\.data\)/);
+    } else {
+      expect(body).toMatch(/allow create, update: if isAdmin\(\)/);
+    }
     expect(body).toMatch(/allow delete: if isAdmin\(\)/);
   });
   test('admin comes from the signed token claim, and everything else stays denied', () => {

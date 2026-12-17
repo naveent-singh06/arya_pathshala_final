@@ -10,6 +10,7 @@ rules_version = '2';
 // socialLinks                                 -> learning content managed from /admin/content.
 //                                                Only admins write; students read published items.
 // lectureSessions/{id}                        -> watch-time sessions, written ONLY by the server; owner read only
+// lectureProgress/{uid_lectureId}              -> verified watch coverage, completion and resume position, written ONLY by the server; owner read only
 // consents/{uid_courseId}, auditEvents/{id}    -> consent records (owner read only) / audit log (no browser access), written ONLY by the server
 // engagementSessions/{id}                      -> camera tracking time counters, written ONLY by the server; owner read only
 // activeEngagement, engagementWindows, engagementSnapshots, engagementErasures, engagementMeta -> server only; no browser access at all
@@ -147,6 +148,32 @@ service cloud.firestore {
         && optText(d, 'teacherName', 120) && optText(d, 'description', 4000) && optText(d, 'duration', 30)
         && optSetting(d);
     }
+    // Publication times of a lecture (watch-progress attendance uses publishedAt; see docs/ATTENDANCE_WATCH_PROGRESS.md).
+    //  publishedAt   : the server clock at the FIRST transition to published. Written once, never edited, never re-stamped on a
+    //                  republish. A legacy lecture (published before this rule) stays unstamped until it is first published again.
+    //  unpublishedAt : the server clock when a published lecture last left 'published' (to draft or unpublished); removed again
+    //                  when it is republished. It is "withdrawn since", NOT a history: once republished, the earlier withdrawal leaves no trace.
+    // Both can only ever equal request.time, so a browser cannot choose them. A plain number cannot be checked against the server clock,
+    // which is why these are Firestore timestamps.
+    function pubOf(d) {
+      return d.get('publishedAt', null);
+    }
+    function unpubOf(d) {
+      return d.get('unpublishedAt', null);
+    }
+    function validPublicationOnCreate(d) {
+      return d.status == 'published'
+        ? (pubOf(d) == request.time && unpubOf(d) == null)
+        : (pubOf(d) == null && unpubOf(d) == null);
+    }
+    function validPublicationOnUpdate(o, n) {
+      return (pubOf(o) != null
+          ? pubOf(n) == pubOf(o)
+          : ((o.status != 'published' && n.status == 'published') ? pubOf(n) == request.time : pubOf(n) == null))
+        && ((o.status == 'published' && n.status != 'published')
+          ? unpubOf(n) == request.time
+          : ((o.status != 'published' && n.status == 'published') ? unpubOf(n) == null : unpubOf(n) == unpubOf(o)));
+    }
     function validResource(d) {
       // A resource carries at least one link: a Google Drive file, any https link (PDF, page), or an
       // in-app quiz route such as /tests or /tests/<id>.
@@ -225,7 +252,8 @@ service cloud.firestore {
     }
     match /lectures/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.status == 'published');
-      allow create, update: if isAdmin() && validLecture(request.resource.data);
+      allow create: if isAdmin() && validLecture(request.resource.data) && validPublicationOnCreate(request.resource.data);
+      allow update: if isAdmin() && validLecture(request.resource.data) && validPublicationOnUpdate(resource.data, request.resource.data);
       allow delete: if isAdmin();
     }
     match /resources/{id} {
@@ -281,6 +309,22 @@ service cloud.firestore {
     // an admin has no direct browser read (no audited admin API exists for it yet). Nobody can write from a browser,
     // so watch time and monitoring cannot be forged.
     match /lectureSessions/{sessionId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Verified lecture progress (coverage, completion, resume position): written ONLY by /api/lecture-session. A student can
+    // read their own document; admins read the aggregate through the API, which checks the signed admin claim.
+    match /lectureProgress/{progressId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Watch-progress attendance (docs/ATTENDANCE_WATCH_PROGRESS.md): written ONLY by /api/lecture-session, inside the lecture-progress
+    // transaction (Firebase Admin bypasses these rules). A student can read their own records. No browser can create, change or delete
+    // one, so attendance cannot be forged, voided or erased from a page. An admin has NO direct browser read: reports will go through
+    // an audited, role-checked API. A record means "the server saw eligible watching", not physical presence.
+    match /attendanceRecords/{attendanceId} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
       allow create, update, delete: if false;
     }

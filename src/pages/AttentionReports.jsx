@@ -33,7 +33,7 @@ export default function AttentionReports({ makeClient = createEngagementClient }
   return (
     <main className="ap-stack" style={{ gap: 16, padding: 16 }}>
       <h1>My lecture attention estimates</h1>
-      <p className="ap-muted">Rough estimates from camera readings processed on your own device. They are not study or learning scores, and they are not used for marks, attendance, ranking or discipline. <Link to="/dashboard">Back to dashboard</Link></p>
+      <p className="ap-muted"><strong>Approximate attention estimates</strong> from camera readings processed on your own device. Looking at the screen does not prove that you are paying attention or learning. These numbers are not a grade, a ranking, a disciplinary decision or verified attendance, and they are not used for marks, attendance, ranking or discipline. <Link to="/dashboard">Back to dashboard</Link></p>
       {state.loading && <p>Loading…</p>}
       {!state.loading && state.unavailable && <p role="status">Reports are not available right now.</p>}
       {!state.loading && !state.unavailable && state.reports.length === 0 && <p role="status">No reports yet. A report appears here after a lecture you chose to track with the camera.</p>}

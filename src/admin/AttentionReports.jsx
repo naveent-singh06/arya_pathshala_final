@@ -60,7 +60,7 @@ export default function AttentionReportsAdmin({ makeClient = createEngagementCli
   const hasReason = reason.trim().length > 0;
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
-      <header className="ap-pagehead"><div><h1>Attention estimates</h1><p>Camera-based presence estimates, shown only as a group summary after a lecture's window closes. Estimates only: not learning scores, not for ranking or discipline.</p></div></header>
+      <header className="ap-pagehead"><div><h1>Attention estimates</h1><p><strong>Approximate attention estimates.</strong> Camera-based presence estimates, shown only as a group summary after a lecture's window closes. Looking at the screen does not prove learning or attention. These numbers are not learning scores, grades, rankings, discipline indicators or verified attendance, and must not be used as any of these. They do not name or identify any student, and no camera pictures or video are stored.</p></div></header>
       <label>Lecture id
         <input value={lectureId} onChange={(e) => setLectureId(e.target.value)} maxLength={120} />
       </label>

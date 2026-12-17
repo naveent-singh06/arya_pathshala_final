@@ -10,7 +10,7 @@ const { createEngagementHandler, buildReport, parseDuration, readEngagement } = 
 const { POLICY_VERSION, MINORS_TRACKING_PERMITTED } = require('../../api/_lib/consent');
 const { CONSENT_WORKFLOW_VERIFIED } = require('../../api/_lib/lectureSession');
 const { createAppCheckGuard, getAppCheckMode } = require('../../api/_lib/appCheck');
-const { MockRes } = require('./helpers');
+const { MockRes, withEntitlements } = require('./helpers');
 const { FakeDb } = require('./fakeDb');
 
 const T0 = Date.UTC(2026, 10, 20, 9, 0, 0);
@@ -39,7 +39,7 @@ const seed = (extra = {}) => ({
 });
 
 function setup(opts = {}, data = seed()) {
-  const db = new FakeDb(data);
+  const db = new FakeDb(withEntitlements(data));
   const clock = { t: T0 };
   let n = 0;
   const handler = createEngagementHandler({
