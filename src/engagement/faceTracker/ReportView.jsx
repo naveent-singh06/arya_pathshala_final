@@ -1,7 +1,7 @@
 import React from 'react';
 
 // One lecture's presence/attention report. Used by the student's reports page, the Study Hub (after Stop) and the admin page.
-// Everything shown here was calculated on the server from time counters. It is always labelled as an estimate.
+// Everything shown here was calculated on the server from time counters. It is always labelled as an approximate estimate, and never as a grade, ranking, discipline indicator or verified attendance.
 
 const fmt = (sec) => {
   if (!Number.isFinite(sec)) return '-';
@@ -27,9 +27,10 @@ const when = (ms) => (ms ? new Date(ms).toLocaleString() : '-');
 export default function ReportView({ report, heading, showLimitations = true }) {
   if (!report) return null;
   return (
-    <article className="ft-report" aria-label={heading || 'Attention estimate report'}>
+    <article className="ft-report" aria-label={heading || 'Approximate attention estimate report'}>
       {heading && <h3>{heading}</h3>}
-      <p className="ft-estimate"><strong>Estimates only.</strong> {report.disclaimer}</p>
+      <p className="ft-estimate" data-testid="ft-approximate"><strong>Approximate attention estimate.</strong> Estimates only. Looking at the screen does not prove learning or attention. These numbers are not a grade, a ranking, a discipline mark or verified attendance, and must not be used as one.</p>
+      {report.disclaimer && <p className="ap-muted">{report.disclaimer}</p>}
       {END_TEXT[report.endReason] && <p className="ap-muted" data-testid="ft-end-reason">{END_TEXT[report.endReason]}</p>}
       <dl className="ft-status">
         {report.startedAtMs ? <div className="ft-row"><dt>Started</dt><dd>{when(report.startedAtMs)}</dd></div> : null}
@@ -40,7 +41,7 @@ export default function ReportView({ report, heading, showLimitations = true }) 
         <div className="ft-row"><dt>Tracking paused</dt><dd>{fmt(report.pausedSeconds)}</dd></div>
       </dl>
       <table className="ft-table">
-        <caption>Estimated, as a share of tracked time ({report.percentBasis})</caption>
+        <caption>Approximate estimate, as a share of tracked time ({report.percentBasis})</caption>
         <thead><tr><th scope="col">Estimate</th><th scope="col">Time</th><th scope="col">Share</th></tr></thead>
         <tbody>
           {line('A face was in view', report.facePresent)}

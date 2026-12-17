@@ -66,7 +66,7 @@ test('panel shows honest status: camera not in use, permission not requested, tr
   await waitFor(() => expect(screen.getByText(/safeguards needed for camera tracking are not ready/i)).toBeInTheDocument());
   expect(screen.getByText('Not in use')).toBeInTheDocument();
   expect(screen.getByText('Not requested')).toBeInTheDocument();
-  expect(screen.getByText(/draft, not yet legally reviewed/i)).toBeInTheDocument();
+  expect(screen.getByTestId('ft-draft-label')).toHaveTextContent(/DRAFT – PENDING LEGAL REVIEW/);
   expect(screen.getByText(/does NOT use your camera/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /stop tracking/i })).toBeInTheDocument();
   expect(screen.queryByText(/save my choice/i)).toBeNull(); // consent form hidden by default
@@ -97,7 +97,7 @@ test('consent form (when enabled): needs an age band and the tick; minors are to
   const spy = (a) => (made = makeClient(a));
   render(<FaceTrackerPanel showConsentForm lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={spy} />);
   await waitFor(() => screen.getByText(/save my choice/i));
-  expect(screen.getByText(/parent or guardian must also agree/i)).toBeInTheDocument();
+  expect(screen.getAllByText(/parent or guardian must also agree/i).length).toBeGreaterThan(0);
   const save = screen.getByRole('button', { name: /save my choice/i });
   expect(save).toBeDisabled();
   fireEvent.change(screen.getByLabelText(/your age/i), { target: { value: '13to17' } });

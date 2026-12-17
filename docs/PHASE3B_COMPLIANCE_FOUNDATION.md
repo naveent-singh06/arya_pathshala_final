@@ -63,7 +63,7 @@ never been executed: the emulator download is blocked here (HTTP 403). Run them 
 
 - `CONSENT_WORKFLOW_VERIFIED = false` (`api/_lib/lectureSession.js`).
 - `MINORS_TRACKING_PERMITTED = false` (`api/_lib/consent.js`). This is stricter than "needs a guardian": until counsel decides whether anyone under 18 may be tracked at all, minors are refused even with a verified guardian.
-- The consent form in the panel is hidden unless `REACT_APP_SHOW_CONSENT_FORM=true`. The notice text is marked DRAFT and `POLICY_VERSION` is `draft-0`.
+- The consent form in the panel is hidden unless `REACT_APP_SHOW_CONSENT_FORM=true`. The notice text is marked DRAFT and `POLICY_VERSION` is now `draft-1` (it was `draft-0` when this page was written). Changing the version does not mean the text was legally reviewed or approved, and no real consent exists yet. See `docs/CAMERA_APPROVALS.md`.
 
 ## 7. Tests
 

@@ -31,7 +31,7 @@ const AUDIT = 'auditEvents';
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const AGE_BANDS = ['under13', '13to17', '18plus'];
 // A DRAFT, not reviewed by a lawyer. Changing the wording must change this id so old consent stops counting.
-const POLICY_VERSION = 'draft-0';
+const POLICY_VERSION = 'draft-1';
 const MAX_CALLS_PER_MINUTE = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CONSENT_VALIDITY_DAYS = 365; // technical default; the real period is a decision for counsel

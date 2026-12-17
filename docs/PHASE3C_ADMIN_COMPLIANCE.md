@@ -1,7 +1,7 @@
 # Phase 3C: admin compliance dashboard
 
 Status: built and tested with automated tests only. **Camera tracking is off for everyone. Nothing here is legal advice or a claim of
-compliance with the DPDP Act or any other law.** Consent wording is still DRAFT (`draft-0`) and `MINORS_TRACKING_PERMITTED` is still `false`.
+compliance with the DPDP Act or any other law.** Consent wording is still DRAFT (`draft-1`; it was `draft-0` when this page was written; neither version is legally reviewed) and `MINORS_TRACKING_PERMITTED` is still `false`.
 Not run against the real Firebase, Vercel or a browser; the Firestore rules are still unverified.
 
 ## What an administrator can do (Admin Panel > Compliance, `/admin/content/compliance`)

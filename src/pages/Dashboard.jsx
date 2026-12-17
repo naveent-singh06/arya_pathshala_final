@@ -68,7 +68,7 @@ export default function Dashboard() {
       <LectureWatchProgress />
 
       {cameraFeatureEnabled() && (
-        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; estimates, not learning scores)</span></p>
+        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; approximate estimates, not grades, rankings or attendance, and looking at the screen does not prove learning)</span></p>
       )}
 
       {featured ? (
