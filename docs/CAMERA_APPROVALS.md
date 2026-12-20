@@ -210,3 +210,6 @@ student. Looking at the screen does not prove learning or attention. The student
   NOT verified), explicit-empty entries from absent entries, and tested from untested switches. Stale `draft-0` statements in four
   other docs were updated to `draft-1` (historical mentions kept). Student page wording aligned. Test lint errors fixed and one
   over-claiming test renamed. No switch was changed; no approval was marked complete.
+
+## Change log: 2026-12-18
+Added `docs/CAMERA_FEATURE_REQUIREMENTS.md` (12 behaviours mapped to code, tests and blockers). Docs and tests only; no approval marked complete and no flag changed.

@@ -19,8 +19,35 @@ export function PlainPlayer({ lecture }) {
   );
 }
 
+const clock = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+
+/** One truthful line about tracking under the video. The video plays in every state; "saved" is shown only after a save really succeeded. */
+export function trackingStatusText(track) {
+  const t = track || { state: 'idle' };
+  switch (t.state) {
+    case 'available': return 'Progress tracking is available for this lecture. Connecting…';
+    case 'active': return 'Progress tracking is active. Nothing has been saved yet.';
+    case 'saved': return `Progress tracking is active. Progress saved${t.savedAtMs ? ` at ${clock(t.savedAtMs)}` : ''}.`;
+    case 'unavailable': return t.reason === 'player'
+      ? 'Progress tracking is unavailable: the tracking player could not load. The video plays normally, but your progress is not being recorded.'
+      : 'Progress tracking is unavailable for this lecture. The video plays normally, but your progress is not being recorded.';
+    case 'failed':
+      if (t.reason === 'save') return 'Session problem: your latest progress could not be saved. The video plays normally; saving is tried again while it plays.';
+      if (t.reason === 'closed') return 'Session problem: tracking stopped, so your progress is no longer being recorded. The video plays normally. Reload the page to try again.';
+      return 'Session problem: tracking could not start, so your progress is not being recorded. The video plays normally. Reload the page to try again.';
+    default: return '';
+  }
+}
+
+function TrackingStatus({ track }) {
+  const text = trackingStatusText(track);
+  if (!text) return null;
+  const bad = track.state === 'failed' || track.state === 'unavailable';
+  return <p className="ap-muted" role="status" aria-live="polite" data-testid="tracking-status" data-state={track.state} data-problem={bad ? 'true' : 'false'}>{text}</p>;
+}
+
 /**
- * A YouTube player that counts real watch time and keeps a server-verified session.
+ * A YouTube player that measures playback time and keeps a server-checked session (the server checks plausibility; it cannot prove viewing).
  * Only lectures whose monitoring setting allows it use this; free lectures keep PlainPlayer.
  * Props are injectable (loadApi, makeController, makeTimer, now) so it can be tested without YouTube.
  */
@@ -29,6 +56,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
   const [fallback, setFallback] = useState(false);
   const [resumedAt, setResumedAt] = useState(null);
   const [attendanceNote, setAttendanceNote] = useState(false);
+  const [track, setTrack] = useState({ state: 'idle' });
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +65,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
     let saveId = null;
     const timer = makeTimer();
     const controller = makeController({ lectureId: lecture.id, getToken, timer });
+    const unsubscribe = typeof controller.subscribe === 'function' ? controller.subscribe((st) => { if (!cancelled) setTrack(st); }) : null;
     const position = () => {
       try {
         return player && typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime()) : NaN;
@@ -57,6 +86,7 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
 
     setFallback(false);
     setAttendanceNote(false);
+    setTrack({ state: 'idle' });
     loadApi()
       .then((YT) => {
         if (cancelled || !holder.current) return;
@@ -110,11 +140,12 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
         document.addEventListener('visibilitychange', onVisibility);
       })
       .catch(() => {
-        if (!cancelled) setFallback(true);
+        if (!cancelled) { setFallback(true); setTrack({ state: 'unavailable', reason: 'player' }); }
       });
 
     return () => {
       cancelled = true;
+      if (unsubscribe) unsubscribe();
       clearInterval(tickId);
       clearInterval(saveId);
       window.removeEventListener('pagehide', onHide);
@@ -132,11 +163,12 @@ export default function TrackedPlayer({ lecture, getToken, loadApi = loadYouTube
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lecture.id, lecture.youtubeVideoId]);
 
-  if (fallback) return <PlainPlayer lecture={lecture} />;
+  if (fallback) return (<><PlainPlayer lecture={lecture} /><TrackingStatus track={track} /></>);
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   return (
     <>
       <div className="ap-video" ref={holder} aria-label={lecture.title} />
+      <TrackingStatus track={track} />
       {attendanceNote && <p className="ap-muted" role="note">Attendance counts only the time this tab is in front of you. The video keeps playing if you switch away, but that time will not count.</p>}
       {resumedAt !== null && <p className="ap-muted" role="status">Resumed from {mmss(resumedAt)}, where you left off.</p>}
     </>

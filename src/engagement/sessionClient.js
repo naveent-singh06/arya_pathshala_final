@@ -13,7 +13,29 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
   let lastSaved = '';
   let monitoring = null;
   let progress = null; // { resumePositionSeconds, completed, percent, durationSeconds, completionAvailable } from the server
+  let failure = null; // { kind: 'start' | 'save' | 'closed', status } for the last failure; cleared by the next success
+  let lastSave = null; // { ok, atMs } for the LATEST save attempt that went to the server
+  const listeners = new Set();
   let attendance = null; // the server's attendance state for this lecture ({ state, ... }); null when attendance is not switched on. The page never works it out itself.
+
+  /**
+   * What the student can truthfully be told. Never 'saved' unless the latest save really succeeded.
+   * available = the session is being opened; active = the server accepted the session; saved = active AND the latest save succeeded;
+   * unavailable = the server said this lecture is not tracked (403/404); failed = something went wrong (network, sign-in, server, a
+   * rejected or lost session); ended = the student left. The video itself plays in every one of these states.
+   */
+  function status() {
+    if (phase === 'idle') return { state: 'idle' };
+    if (phase === 'starting') return { state: 'available' };
+    if (phase === 'unavailable') return failure && [403, 404].includes(failure.status) ? { state: 'unavailable' } : { state: 'failed', reason: 'start', httpStatus: failure ? failure.status : 0 };
+    if (failure && failure.kind === 'closed') return { state: 'failed', reason: 'closed', httpStatus: failure.status };
+    if (phase === 'closed') return { state: 'ended' };
+    if (failure && failure.kind === 'save') return { state: 'failed', reason: 'save', httpStatus: failure.status };
+    if (lastSave && lastSave.ok && lastSave.watched > 0) return { state: 'saved', savedAtMs: lastSave.atMs }; // a zero-second save has no progress to announce
+    return { state: 'active' };
+  }
+  const emit = () => { const s = status(); listeners.forEach((fn) => { try { fn(s); } catch (e) { /* a listener must never break tracking */ } }); };
+  function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   /** The evidence sent with every save: the parts of the video really played. The lecture length is NOT sent: the server only believes the admin-entered Duration. */
   function evidence() {
@@ -57,6 +79,7 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
   function start() {
     if (startPromise) return startPromise;
     phase = 'starting';
+    emit();
     startPromise = post({ action: 'start', lectureId, clientFeatures: ['visibility_v1'] }).then((r) => {
       if (phase === 'closed') return phase; // the student already left
       if (r.ok && r.body && r.body.sessionId) {
@@ -65,9 +88,12 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
         progress = r.body.progress || null;
         keepAttendance(r.body);
         phase = 'active';
+        failure = null;
       } else {
         phase = 'unavailable';
+        failure = { kind: 'start', status: r.status };
       }
+      emit();
       return phase;
     });
     return startPromise;
@@ -80,8 +106,10 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
     const key = `${watched}|${eligibleNow}`;
     if (key === lastSaved) return true; // nothing new
     const r = await post({ action: 'save', sessionId, watchedSeconds: watched, positionSeconds: timer.position(), ...evidence() });
-    if (r.ok) { lastSaved = key; keepAttendance(r.body); }
-    else if ([404, 409].includes(r.status)) phase = 'closed';
+    if (r.ok) { lastSaved = key; lastSave = { ok: true, atMs: now(), watched }; failure = null; keepAttendance(r.body); }
+    else if ([404, 409].includes(r.status)) { phase = 'closed'; failure = { kind: 'closed', status: r.status }; lastSave = { ok: false, atMs: now() }; }
+    else { failure = { kind: 'save', status: r.status }; lastSave = { ok: false, atMs: now() }; }
+    emit();
     return r.ok;
   }
 
@@ -99,5 +127,5 @@ export function createSessionController({ lectureId, getToken, timer, fetchImpl,
     return r.ok;
   }
 
-  return { start, save, end, phase: () => phase, sessionId: () => sessionId, monitoring: () => monitoring, progress: () => progress, attendance: () => attendance };
+  return { start, save, end, status, subscribe, phase: () => phase, sessionId: () => sessionId, monitoring: () => monitoring, progress: () => progress, attendance: () => attendance };
 }

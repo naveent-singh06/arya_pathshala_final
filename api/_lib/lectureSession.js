@@ -1,6 +1,6 @@
 'use strict';
 
-// Server-verified lecture sessions.
+// Server-checked lecture sessions (the server checks plausibility; it cannot prove that anyone watched).
 //
 // The browser reports what the YouTube player did; this module decides what is believed:
 //  - the student is the uid inside the verified Firebase ID token (a uid in the body is ignored);
@@ -19,12 +19,13 @@
 const crypto = require('node:crypto');
 const { authenticate } = require('./auth');
 const { HttpError } = require('./errors');
-const { candidateBatches, resolveMonitoring } = require('./monitoring');
+const { candidateBatches, resolveMonitoring, normalizeSetting } = require('./monitoring');
 const { requireAdmin } = require('./requireAdmin');
 const cov = require('./watchCoverage');
 const att = require('./attendance');
 
 const COLLECTION = 'lectureSessions';
+const SESSION_COUNT_CAP = 20; // admin diagnostics only count up to this many sessions
 // One server-written document per student and lecture: verified coverage, completion and the resume position.
 // Browsers can read their OWN document (firestore.rules) and can never write it.
 const PROGRESS_COLLECTION = 'lectureProgress';
@@ -526,11 +527,17 @@ function createLectureSessionHandler(deps) {
     completedAtMs: d.completedAtMs || null,
   });
 
-  async function titles(collection, ids, field) {
+  // Courses store their name as `title` (Admin > Courses form); an older `name` field is still read as a fallback.
+  async function titles(collection, ids, ...fields) {
     const unique = [...new Set(ids.filter(Boolean))];
     const snaps = await Promise.all(unique.map((id) => db.collection(collection).doc(id).get()));
     const map = new Map();
-    snaps.forEach((snap, i) => { if (snap.exists) map.set(unique[i], String((snap.data() || {})[field] || '')); });
+    snaps.forEach((snap, i) => {
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      const first = fields.map((f) => data[f]).find((v) => typeof v === 'string' && v.trim() !== '');
+      map.set(unique[i], first ? first.trim() : '');
+    });
     return map;
   }
 
@@ -546,9 +553,80 @@ function createLectureSessionHandler(deps) {
       const marked = new Set(aSnap.docs.map((d) => d.data()).filter((d) => d.uid === user.uid).map((d) => d.lectureId));
       attendanceOf = new Map(docs.map((d) => [d.lectureId, progressAttendance(d, marked.has(d.lectureId))]));
     }
-    const [lt, ct] = await Promise.all([titles('lectures', rows.map((r) => r.lectureId), 'title'), titles('courses', rows.map((r) => r.courseId), 'name')]);
+    const [lt, ct] = await Promise.all([titles('lectures', rows.map((r) => r.lectureId), 'title'), titles('courses', rows.map((r) => r.courseId), 'title', 'name')]);
     rows.sort((a, b) => (b.lastWatchedAtMs || 0) - (a.lastWatchedAtMs || 0));
     return { ok: true, items: rows.map((r) => ({ ...r, lectureTitle: lt.get(r.lectureId) || 'Lecture', courseName: ct.get(r.courseId) || '', ...(attendanceOf ? { attendance: attendanceOf.get(r.lectureId) } : {}) })) };
+  }
+
+  /**
+   * Why an admin report is empty. Reads configuration and COUNTS only: no student id, name or progress is read or returned.
+   * It reports what the server can know. It cannot see a request that never arrived (for example a blocked browser), so
+   * `no_session_exists` only says that no session was ever started here.
+   */
+  async function diagnose({ lectureId, courseId }) {
+    const reasons = [];
+    const details = { scope: lectureId ? 'lecture' : 'course' };
+    let classId = courseId || null;
+    let lecture = null;
+    if (lectureId) {
+      const ls = await db.collection('lectures').doc(lectureId).get();
+      if (!ls.exists) {
+        reasons.push('lecture_not_found');
+      } else {
+        lecture = ls.data() || {};
+        classId = typeof lecture.classId === 'string' ? lecture.classId : null;
+        details.durationConfigured = !!cov.parseDurationText(lecture.duration);
+        if (lecture.status !== 'published') reasons.push('lecture_unpublished');
+        if (!details.durationConfigured) reasons.push('duration_missing');
+        const ids = [lecture.classId, lecture.subjectId, lecture.chapterId, lecture.topicId];
+        if (!ids.every((v) => typeof v === 'string' && ID_RE.test(v))) {
+          reasons.push('lecture_hierarchy_incomplete');
+        } else {
+          const parents = await Promise.all([
+            db.collection('subjects').doc(lecture.subjectId).get(),
+            db.collection('chapters').doc(lecture.chapterId).get(),
+            db.collection('topics').doc(lecture.topicId).get(),
+          ]);
+          if (!parents.every(published)) reasons.push('lecture_parent_unpublished');
+        }
+      }
+    }
+    if (classId && ID_RE.test(classId)) {
+      const cs = await db.collection('courses').doc(classId).get();
+      if (!published(cs)) {
+        reasons.push('course_not_published');
+      } else {
+        const course = cs.data() || {};
+        details.coursePaid = course.free === false;
+        if (course.free !== false) {
+          reasons.push('course_not_paid');
+        } else {
+          // Configuration only. A student's own batches are not read here, so this is "what would apply", not a verdict for one student.
+          const lectureSetting = normalizeSetting(lecture && lecture.monitoring);
+          const bs = await db.collection('batches').where('classId', '==', classId).where('status', '==', 'published').get();
+          const forSubject = bs.docs.map((d) => d.data() || {}).filter((b) => !lecture || (Array.isArray(b.subjectIds) && b.subjectIds.includes(lecture.subjectId)));
+          const batchesOn = forSubject.filter((b) => normalizeSetting(b.monitoring) === 'on').length;
+          const batchesOff = forSubject.filter((b) => normalizeSetting(b.monitoring) === 'off').length;
+          details.monitoring = { lecture: lectureSetting, course: normalizeSetting(course.monitoring), batchesOn, batchesOff };
+          const nobody = lectureSetting === 'off' || (lectureSetting === 'inherit' && batchesOn === 0 && course.monitoring !== 'on');
+          if (nobody) reasons.push('monitoring_disabled');
+          else {
+            if (lectureSetting === 'inherit' && batchesOff > 0) reasons.push('monitoring_off_for_some_batches');
+            // Monitoring comes only from batches (the course itself is not 'on'): a student is tracked only if they joined such a batch.
+            if (lectureSetting === 'inherit' && batchesOn > 0 && course.monitoring !== 'on') reasons.push('monitoring_needs_enrolled_batch');
+          }
+        }
+      }
+    } else if (!lectureId) {
+      reasons.push('course_not_published');
+    }
+    // How many sessions were ever started for this selection (a count; capped so a huge collection is never read in full).
+    const field = lectureId ? 'lectureId' : 'courseId';
+    const started = await db.collection(COLLECTION).where(field, '==', lectureId || courseId).limit(SESSION_COUNT_CAP + 1).get();
+    details.sessionsStarted = Math.min(started.docs.length, SESSION_COUNT_CAP);
+    details.sessionsStartedCapped = started.docs.length > SESSION_COUNT_CAP;
+    reasons.push(started.docs.length === 0 ? 'no_session_exists' : 'sessions_without_progress');
+    return { reasons, details };
   }
 
   /** Admin view: one row per student and lecture, plus per-lecture totals. Role-checked by the caller. */
@@ -567,7 +645,7 @@ function createLectureSessionHandler(deps) {
     const uids = [...new Set(docs.map((d) => d.uid))];
     const [lt, ct, users, enrolments] = await Promise.all([
       titles('lectures', docs.map((d) => d.lectureId), 'title'),
-      titles('courses', docs.map((d) => d.courseId), 'name'),
+      titles('courses', docs.map((d) => d.courseId), 'title', 'name'),
       deps.lookupUsers ? deps.lookupUsers(uids) : Promise.resolve(new Map()),
       Promise.all(uids.map(async (uid) => [uid, (await db.collection('users').doc(uid).collection('enrollments').get()).docs.map((e) => e.id)])),
     ]);
@@ -604,7 +682,18 @@ function createLectureSessionHandler(deps) {
       type: 'watch_progress_viewed', uid: null, courseId: courseId || (docs[0] ? docs[0].courseId : null), by: admin.uid,
       scopeKind: lectureId ? 'lecture' : 'course', lectureId: lectureId || null, reason, resultCount: items.length, atMs: now(),
     });
-    return { ok: true, items, aggregates, truncated };
+    // An empty report explains itself, from configuration and counts only (see diagnose). It is read after the audit event is written.
+    // The audit event above is already written, so a failure here must not turn a valid empty report into a 500 (a retry would audit it twice).
+    let diagnostics;
+    if (items.length === 0) {
+      try {
+        diagnostics = await diagnose({ lectureId, courseId });
+      } catch (err) {
+        console.error('[lecture-session] diagnostics unavailable:', (err && (err.code || err.name)) || 'unknown'); // never the message: it can contain document paths
+        diagnostics = { reasons: ['diagnostics_unavailable'], details: {} };
+      }
+    }
+    return { ok: true, items, aggregates, truncated, ...(diagnostics ? { diagnostics } : {}) };
   }
 
   return async function lectureSessionHandler(req, res) {

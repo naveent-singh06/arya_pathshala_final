@@ -1,6 +1,6 @@
 import { getAppCheckHeaders } from '../components/Login/appCheck';
 
-// Reads verified lecture progress from /api/lecture-session. Never throws: a failure is { ok: false }.
+// Reads lecture progress (browser-reported playback, checked by the server for plausibility) from /api/lecture-session. Never throws: a failure is { ok: false }.
 // The server decides who is asking from the signed-in token; nothing here can widen what comes back.
 
 export const PROGRESS_ENDPOINT = '/api/lecture-session';

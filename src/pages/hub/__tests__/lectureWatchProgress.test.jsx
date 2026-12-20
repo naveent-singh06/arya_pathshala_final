@@ -11,7 +11,7 @@ const items = [
 ];
 const show = (r) => render(<MemoryRouter><LectureWatchProgress makeClient={() => ({ myProgress: () => Promise.resolve(r) })} /></MemoryRouter>);
 
-test('shows the student their own verified progress and completed lectures', async () => {
+test('shows the student their own progress and completed lectures', async () => {
   show({ ok: true, body: { items } });
   await waitFor(() => expect(screen.getByText('Algebra 1')).toBeInTheDocument());
   expect(screen.getByText('55.5% watched')).toBeInTheDocument();

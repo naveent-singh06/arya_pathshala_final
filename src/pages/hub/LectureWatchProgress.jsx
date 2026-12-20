@@ -4,7 +4,7 @@ import { auth } from '../../components/Login/firebase';
 import { createProgressClient, formatDuration } from '../../engagement/progressClient';
 import { ProgressBar } from '../../components/learn/shared';
 
-// The student's own lecture watch progress, verified by the server from real playback (not from a button).
+// The student's own lecture watch progress, based on playback the browser reports and the server checks for plausibility (not on a button).
 // It is about VIDEO watched only: no camera data is used or shown here.
 const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
@@ -46,7 +46,7 @@ export default function LectureWatchProgress({ makeClient = createProgressClient
         <p className="ap-muted">No tracked lectures yet. Progress appears here after you watch a lecture of a paid course in Arya Pathshala.</p>
       ) : (
         <>
-          <p className="ap-muted">{done} of {items.length} lectures completed. A lecture counts as completed after you have really watched at least 90% of it; skipping ahead does not count.</p>
+          <p className="ap-muted">{done} of {items.length} lectures completed. A lecture counts as completed when your reported playback covers at least 90% of its length; skipping ahead does not count. This is a progress indicator, not proof of learning.</p>
           <ul className="ap-stack" style={{ gap: 10, listStyle: 'none', padding: 0, margin: 0 }}>
             {items.map((i) => (
               <li key={i.lectureId}>
