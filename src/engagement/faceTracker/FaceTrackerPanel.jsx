@@ -6,7 +6,7 @@ import { createVisionEngine } from './visionEngine';
 import { createEngagementClient } from './engagementClient';
 import { createTrackingSession } from './trackingSession';
 import ReportView from './ReportView';
-import { AGE_BANDS, CONSENT_DRAFT, DRAFT_LABEL, GUARDIAN_TEXT, LANGUAGES, POLICY_VERSION, REASON_TEXT } from './consentText';
+import { AGE_BANDS, CONSENT_DRAFT, DRAFT_LABEL, GUARDIAN_TEXT, LANGUAGES, POLICY_VERSION, REASON_TEXT, visibleReasons } from './consentText';
 
 // Shown BELOW the lecture video, never over it. Only Study Hub lectures that are monitored use it.
 // The camera part exists only when the build flag REACT_APP_FACE_TRACKER_CAMERA="true" AND the server says this student
@@ -137,7 +137,18 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
   const permissionText = phase === 'unavailable' && live && live.reason === 'permission_denied' ? 'Blocked in your browser' : cameraOn || phase === 'paused' ? 'Allowed' : 'Not requested';
   const liveText = phase === 'starting' ? 'Starting…' : phase === 'paused' ? (live && live.reason === 'tab_hidden' ? 'Paused because this tab was hidden. Press Resume to continue.' : 'Paused by you') : phase === 'interrupted' ? 'The camera stopped. Press Restart camera to continue; it will not turn on by itself.' : (live && live.liveLabel) || '';
   const trackingText = trackerState.state === 'active' ? 'On' : trackerState.state === 'stopped' ? 'Stopped by you' : 'Off';
-  const why = answer.loading ? 'Checking…' : REASON_TEXT[reasons[0]] || REASON_TEXT.unavailable;
+  // WHY tracking is off, most specific first: the build switch itself, then what the server said when the student pressed Start, then every
+  // eligibility reason (not just the first), then "ready". Display only: nothing here decides eligibility.
+  const reasonLines = (() => {
+    if (answer.loading) return { kind: 'checking', lines: ['Checking…'] };
+    if (!cameraEnabled) return { kind: 'disabled', lines: [REASON_TEXT.camera_disabled] };
+    if (phase === 'off' && live && live.reason) return { kind: 'refusal', lines: [REASON_TEXT[live.reason] || REASON_TEXT.unavailable] };
+    if (answer.eligible !== true) {
+      const shown = visibleReasons(reasons).map((r) => REASON_TEXT[r]).filter(Boolean);
+      return { kind: 'blockers', lines: shown.length ? [...new Set(shown)] : [REASON_TEXT.unavailable] };
+    }
+    return { kind: 'ready', lines: [REASON_TEXT.ready] };
+  })();
 
   return (
     <section className="ft-panel" aria-label="Camera and tracking status" data-testid="ft-panel">
@@ -145,7 +156,16 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
       <dl className="ft-status">
         <Row label="Camera" value={cameraOn ? <span className="ft-camera-on" data-testid="ft-camera-on">Camera is ON</span> : <span className="ft-camera-off" data-testid="ft-camera-off">Not in use</span>} />
         <Row label="Camera permission" value={permissionText} />
-        <Row label="Tracking" value={cameraTracking ? liveText : `${trackingText}${trackerState.state === 'active' ? '' : ` - ${why}`}`} />
+        <Row label="Tracking" value={cameraTracking ? liveText : (
+          <>
+            <span>{trackingText}</span>
+            {trackerState.state !== 'active' && (
+              <ul data-testid="ft-reasons" data-kind={reasonLines.kind}>
+                {reasonLines.lines.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            )}
+          </>
+        )} />
         <Row label="Your consent" value={consentStatus === 'none' ? 'None given' : consentStatus.replace(/_/g, ' ')} />
         {consentStatus !== 'none' && (
           <>

@@ -202,4 +202,23 @@ export const REASON_TEXT = {
   window_not_set: 'Camera tracking has not been opened for this lecture.',
   window_closed: 'The period for camera tracking on this lecture has ended.',
   unavailable: 'Tracking status could not be checked, so tracking stays off.',
+  // Shown when the student pressed Start and the server (or the tab) said no. These are display texts only; the server decides.
+  camera_disabled: 'Camera tracking is currently disabled by the administrator.',
+  engagement_disabled: 'Camera tracking is currently disabled by the administrator.',
+  not_eligible: 'Your account does not meet every condition for camera tracking yet, so tracking was not started.',
+  tracking_revoked: 'Camera tracking is no longer available for this lecture (your consent or access has ended), so tracking was stopped.',
+  tab_hidden: 'This tab was hidden, so the camera was not started. Press Start camera tracking again while this tab is in front.',
+  ready: 'Nothing is running. You can start camera tracking when you choose; your browser will ask for camera permission only then.',
 };
+
+// Several reasons can apply at once. A reason that is implied by a stronger one is not shown next to it, so the list never contradicts itself.
+const IMPLIED_BY = {
+  consent_revoked: ['no_consent', 'consent_outdated', 'consent_expired'],
+  consent_outdated: ['consent_expired'],
+  no_consent: ['age_not_verified', 'guardian_not_verified'],
+};
+export function visibleReasons(reasons) {
+  const list = [...new Set(Array.isArray(reasons) ? reasons.filter((r) => typeof r === 'string') : [])];
+  const hidden = new Set(list.flatMap((r) => IMPLIED_BY[r] || []));
+  return list.filter((r) => !hidden.has(r));
+}
