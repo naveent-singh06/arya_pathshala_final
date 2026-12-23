@@ -30,7 +30,12 @@ service cloud.firestore {
     }
 
     function validLevel(v) {
-      return v in ['auto', '9', '10', '11', '12', 'neet', 'jee'];
+      return v in ['auto', '9', '10', 'neet'];
+    }
+
+    // Levels that existed in older chats. They can stay as they are, but can no longer be chosen for a new chat or switched to.
+    function retiredLevel(v) {
+      return v in ['11', '12', 'jee'];
     }
 
     function validLanguage(v) {
@@ -51,7 +56,7 @@ service cloud.firestore {
     function validChatUpdate(before, after) {
       return after.diff(before).affectedKeys().hasOnly(['subject', 'classLevel', 'language', 'preview', 'searchText', 'updatedAt'])
         && validChatSubject(after.subject)
-        && validLevel(after.classLevel)
+        && (validLevel(after.classLevel) || (retiredLevel(after.classLevel) && after.classLevel == before.classLevel))
         && validLanguage(after.language)
         && (!('preview' in after) || (after.preview is string && after.preview.size() <= 300))
         && (!('searchText' in after) || (after.searchText is string && after.searchText.size() <= 3000))

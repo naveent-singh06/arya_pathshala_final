@@ -3,7 +3,7 @@ import { db } from "../Login/firebase";
 import * as store from "./chatStore";
 import { streamTutorReply } from "./tutorApi";
 import { filterChats, friendlyFirestoreError, makeTitle } from "./chatText";
-import { DEFAULT_SETTINGS, LANGUAGES, LEVELS, LIMITS, SUBJECTS } from "./constants";
+import { DEFAULT_SETTINGS, LANGUAGES, LEVELS, LIMITS, SUBJECTS, normalizeLevel } from "./constants";
 
 const SETTINGS_KEY = "arya.tutor.settings";
 
@@ -216,7 +216,7 @@ export default function useTutor(user) {
     if (generating || chatId === activeChatId) return;
     const chat = chats.find((c) => c.id === chatId);
     if (chat) {
-      setSettings({ subject: chat.subject, classLevel: chat.classLevel, language: chat.language });
+      setSettings({ subject: chat.subject, classLevel: normalizeLevel(chat.classLevel), language: chat.language });
     }
     setActiveChatId(chatId);
     setError(null);

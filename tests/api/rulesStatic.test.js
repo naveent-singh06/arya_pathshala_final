@@ -148,3 +148,13 @@ test('lectures: publishedAt / unpublishedAt can only be the server clock and pub
   assert.doesNotMatch(update + create, /publishedAtMs/);
   assert.doesNotMatch(update + create, /request\.time\s*[<>+-]/);
 });
+
+test('chat levels: only auto/9/10/neet can be chosen; a chat that already has an old level may keep it but not switch to one', () => {
+  assert.match(rules, /function validLevel\(v\) \{\s*return v in \['auto', '9', '10', 'neet'\];/);
+  assert.match(rules, /function retiredLevel\(v\) \{\s*return v in \['11', '12', 'jee'\];/);
+  const create = block(/function validChatCreate\(d\) \{[\s\S]*?\n    \}/);
+  assert.match(create, /validLevel\(d\.classLevel\)/);
+  assert.doesNotMatch(create, /retiredLevel/);
+  const update = block(/function validChatUpdate\(before, after\) \{[\s\S]*?\n    \}/);
+  assert.match(update, /validLevel\(after\.classLevel\) \|\| \(retiredLevel\(after\.classLevel\) && after\.classLevel == before\.classLevel\)/);
+});

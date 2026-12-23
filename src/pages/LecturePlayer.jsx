@@ -95,7 +95,10 @@ export default function LecturePlayer() {
               )}
             </section>
           </div>
-          <DemoNote>Sample lecture. Progress and completion are saved in this browser only.</DemoNote>
+          <DemoNote>
+            Sample lecture: your progress here is not saved to your account and does not count as lecture watch progress.
+            Your actual lecture watch progress is available through the <Link to="/hub">Study Hub</Link>.
+          </DemoNote>
         </div>
 
         <aside className="ap-card ap-playlist" aria-label="Lecture list">
