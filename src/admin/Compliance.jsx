@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { auth } from '../components/Login/firebase';
 import { createComplianceClient } from './complianceApi';
 import { ConfirmDialog, Field, Notice } from './ui';
+import FaceTrackerAccess from './FaceTrackerAccess';
 
 // Compliance management for Face Tracker consent. Admin-only: the page sits inside AdminLayout and every action is
 // re-checked by the server. Wording is DRAFT. Nothing here turns a camera on, and nothing here decides a legal question.
@@ -272,6 +273,8 @@ function ComplianceInner({ client }) {
           <Decision row={row} client={client} onDone={refreshAfterDecision} />
         </section>
       )}
+
+      <FaceTrackerAccess client={client} />
 
       <Retention client={client} />
     </div>

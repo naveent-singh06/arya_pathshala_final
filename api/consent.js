@@ -18,5 +18,7 @@ module.exports = createConsentHandler({
   verifyIdToken: (token) => admin.getAuthAdmin().verifyIdToken(token),
   // Admin actions also reject a revoked or disabled session (checkRevoked), so a removed admin loses access at once.
   verifyAdminToken: (token) => admin.getAuthAdmin().verifyIdToken(token, true),
+  // Used to confirm a student account really exists (and is enabled) before paid access is granted to it.
+  lookupUser: (uid) => admin.getAuthAdmin().getUser(uid),
   db: lazyDb,
 });

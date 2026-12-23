@@ -5,6 +5,8 @@ const options = require('../../src/components/Tutor/tutorOptions.json');
 
 const SUBJECTS = options.subjects.map((o) => o.value);
 const LEVELS = options.levels.map((o) => o.value);
+// Old chats may still carry these levels. They are accepted and treated as 'auto' so nothing breaks (no stored data is changed).
+const RETIRED_LEVELS = options.retiredLevels;
 const LANGUAGES = options.languages.map((o) => o.value);
 const LIMITS = options.limits;
 
@@ -63,7 +65,7 @@ function validateTutorRequest(body) {
 
   const subject = pick(body.subject, 'subject', SUBJECTS, 'general');
   if (subject.error) return fail(subject.error);
-  const classLevel = pick(body.classLevel, 'classLevel', LEVELS, 'auto');
+  const classLevel = pick(RETIRED_LEVELS.includes(body.classLevel) ? 'auto' : body.classLevel, 'classLevel', LEVELS, 'auto');
   if (classLevel.error) return fail(classLevel.error);
   const language = pick(body.language, 'language', LANGUAGES, 'auto');
   if (language.error) return fail(language.error);

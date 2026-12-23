@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConsentHandler, evaluateTracking, POLICY_VERSION } = require('../../api/_lib/consent');
 const { readRetentionPolicy } = require('../../api/_lib/retention');
-const { MockRes } = require('./helpers');
+const { MockRes, withEntitlements } = require('./helpers');
 const { FakeDb } = require('./fakeDb');
 
 const T0 = Date.UTC(2026, 10, 20, 9, 0, 0);
@@ -26,7 +26,7 @@ const seed = () => ({
 });
 
 function setup(opts = {}, data = seed()) {
-  const db = new FakeDb(data);
+  const db = new FakeDb(withEntitlements(data));
   const clock = { t: T0 };
   let n = 0;
   const handler = createConsentHandler({ verifyIdToken, db, now: () => clock.t, randomId: () => (++n).toString(16).padStart(32, '0'), ...opts });
@@ -141,7 +141,7 @@ test('expiry: consent and guardian verification expire and eligibility drops imm
 test('fail closed: a record with no expiry, an old policy version or no assent is never eligible', () => {
   const base = { status: 'active', policyVersion: POLICY_VERSION, studentAssent: true, ageBand: '18plus', ageVerified: true, guardian: { status: 'not_required' }, expiresAtMs: T0 + DAY };
   const mon = { free: false, allowed: true };
-  const run = (c) => evaluateTracking({ monitoring: mon, consent: c, workflowVerified: true, minorsPermitted: true, now: T0 });
+  const run = (c) => evaluateTracking({ monitoring: mon, entitled: true, consent: c, workflowVerified: true, minorsPermitted: true, now: T0 });
   assert.equal(run(base).eligible, true);
   assert.ok(run({ ...base, expiresAtMs: undefined }).reasons.includes('consent_expired'));
   assert.ok(run({ ...base, expiresAtMs: 'tomorrow' }).reasons.includes('consent_expired'));

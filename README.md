@@ -1,6 +1,6 @@
 # ARYA PATHSHALA
 
-ARYA PATHSHALA is an AI-powered learning platform for students of Class 9-12 and NEET / JEE preparation.
+ARYA PATHSHALA is an AI-powered learning platform for students of Class 9, Class 10 and NEET preparation.
 
 - **AI Tutor** - step-by-step help in English, Hindi and Hinglish, with saved chat history.
 - **Student and admin dashboards** - sign-in with Google (Firebase Authentication).

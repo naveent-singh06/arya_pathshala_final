@@ -6,7 +6,7 @@ import { createVisionEngine } from './visionEngine';
 import { createEngagementClient } from './engagementClient';
 import { createTrackingSession } from './trackingSession';
 import ReportView from './ReportView';
-import { AGE_BANDS, GUARDIAN_TEXT, POLICY_VERSION, PRIVACY_POINTS, REASON_TEXT } from './consentText';
+import { AGE_BANDS, CONSENT_DRAFT, DRAFT_LABEL, GUARDIAN_TEXT, LANGUAGES, POLICY_VERSION, REASON_TEXT, visibleReasons } from './consentText';
 
 // Shown BELOW the lecture video, never over it. Only Study Hub lectures that are monitored use it.
 // The camera part exists only when the build flag REACT_APP_FACE_TRACKER_CAMERA="true" AND the server says this student
@@ -45,6 +45,7 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
   const [message, setMessage] = useState('');
   const [ageBand, setAgeBand] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [lang, setLang] = useState('en');
   const alive = useRef(true);
   const sessionRef = useRef(null);
   const [live, setLive] = useState(null);
@@ -136,7 +137,18 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
   const permissionText = phase === 'unavailable' && live && live.reason === 'permission_denied' ? 'Blocked in your browser' : cameraOn || phase === 'paused' ? 'Allowed' : 'Not requested';
   const liveText = phase === 'starting' ? 'Starting…' : phase === 'paused' ? (live && live.reason === 'tab_hidden' ? 'Paused because this tab was hidden. Press Resume to continue.' : 'Paused by you') : phase === 'interrupted' ? 'The camera stopped. Press Restart camera to continue; it will not turn on by itself.' : (live && live.liveLabel) || '';
   const trackingText = trackerState.state === 'active' ? 'On' : trackerState.state === 'stopped' ? 'Stopped by you' : 'Off';
-  const why = answer.loading ? 'Checking…' : REASON_TEXT[reasons[0]] || REASON_TEXT.unavailable;
+  // WHY tracking is off, most specific first: the build switch itself, then what the server said when the student pressed Start, then every
+  // eligibility reason (not just the first), then "ready". Display only: nothing here decides eligibility.
+  const reasonLines = (() => {
+    if (answer.loading) return { kind: 'checking', lines: ['Checking…'] };
+    if (!cameraEnabled) return { kind: 'disabled', lines: [REASON_TEXT.camera_disabled] };
+    if (phase === 'off' && live && live.reason) return { kind: 'refusal', lines: [REASON_TEXT[live.reason] || REASON_TEXT.unavailable] };
+    if (answer.eligible !== true) {
+      const shown = visibleReasons(reasons).map((r) => REASON_TEXT[r]).filter(Boolean);
+      return { kind: 'blockers', lines: shown.length ? [...new Set(shown)] : [REASON_TEXT.unavailable] };
+    }
+    return { kind: 'ready', lines: [REASON_TEXT.ready] };
+  })();
 
   return (
     <section className="ft-panel" aria-label="Camera and tracking status" data-testid="ft-panel">
@@ -144,7 +156,16 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
       <dl className="ft-status">
         <Row label="Camera" value={cameraOn ? <span className="ft-camera-on" data-testid="ft-camera-on">Camera is ON</span> : <span className="ft-camera-off" data-testid="ft-camera-off">Not in use</span>} />
         <Row label="Camera permission" value={permissionText} />
-        <Row label="Tracking" value={cameraTracking ? liveText : `${trackingText}${trackerState.state === 'active' ? '' : ` - ${why}`}`} />
+        <Row label="Tracking" value={cameraTracking ? liveText : (
+          <>
+            <span>{trackingText}</span>
+            {trackerState.state !== 'active' && (
+              <ul data-testid="ft-reasons" data-kind={reasonLines.kind}>
+                {reasonLines.lines.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            )}
+          </>
+        )} />
         <Row label="Your consent" value={consentStatus === 'none' ? 'None given' : consentStatus.replace(/_/g, ' ')} />
         {consentStatus !== 'none' && (
           <>
@@ -153,15 +174,29 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
           </>
         )}
       </dl>
-      <p className="ap-muted">Notice: draft, not yet legally reviewed.</p>
+      <p className="ap-muted" data-testid="ft-draft-label"><strong>{DRAFT_LABEL}.</strong> This privacy notice has not been checked by a lawyer.</p>
       <details>
         <summary>Privacy information</summary>
-        <ul>{PRIVACY_POINTS.map((p) => <li key={p}>{p}</li>)}</ul>
+        <div role="group" aria-label="Language">
+          {LANGUAGES.map((l) => (
+            <button key={l.code} type="button" className="ap-btn ap-btn--sm ap-btn--ghost" aria-pressed={lang === l.code} onClick={() => setLang(l.code)}>{l.label}</button>
+          ))}
+        </div>
+        <div lang={lang} data-testid="ft-notice">
+          <h4>{CONSENT_DRAFT[lang].title}</h4>
+          <p className="ap-muted">{CONSENT_DRAFT[lang].status}</p>
+          {CONSENT_DRAFT[lang].sections.map((sec) => (
+            <section key={sec.id}>
+              <h5>{sec.heading}</h5>
+              <ul>{sec.points.map((p) => <li key={p}>{p}</li>)}</ul>
+            </section>
+          ))}
+        </div>
       </details>
       {cameraTracking && (
         <div data-testid="ft-live">
           <p className="ft-live" role="status" aria-live="polite">{liveText}</p>
-          <p className="ap-muted">This is a rough estimate from your camera, worked out on your device. It cannot tell whether you are learning. If the light is poor or your face is partly hidden it says it is not sure, and it is never counted against you.</p>
+          <p className="ap-muted"><strong>Approximate attention estimate.</strong> This is a rough guess from your camera, worked out on your device. Looking at the screen does not prove that you are paying attention or learning. It is not a grade, a rank, a discipline mark or attendance. If the light is poor or your face is partly hidden it says it is not sure, and that is never counted against you.</p>
         </div>
       )}
       {phase === 'unavailable' && <p role="alert" data-testid="ft-camera-problem">{CAMERA_PROBLEM[live.reason] || CAMERA_PROBLEM.default}</p>}
@@ -189,7 +224,7 @@ export default function FaceTrackerPanel({ lecture, getToken, makeClient = creat
             </select>
           </label>
           <label>
-            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> I have read the privacy information above.
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> I have read the privacy information above (it is a draft and has not been legally reviewed).
           </label>
           <p className="ap-muted">If you are under 18, this is not enough: a parent or guardian must also agree, and that step is not available yet.</p>
           <button type="submit" className="ap-btn ap-btn--sm ap-btn--ghost" disabled={!ageBand || !agreed}>Save my choice</button>

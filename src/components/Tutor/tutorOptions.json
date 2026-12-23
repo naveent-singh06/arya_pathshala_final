@@ -12,11 +12,9 @@
     { "value": "auto", "label": "Auto-detect level" },
     { "value": "9", "label": "Class 9" },
     { "value": "10", "label": "Class 10" },
-    { "value": "11", "label": "Class 11" },
-    { "value": "12", "label": "Class 12" },
-    { "value": "neet", "label": "NEET" },
-    { "value": "jee", "label": "JEE" }
+    { "value": "neet", "label": "NEET" }
   ],
+  "retiredLevels": ["11", "12", "jee"],
   "languages": [
     { "value": "auto", "label": "Auto language" },
     { "value": "english", "label": "English" },

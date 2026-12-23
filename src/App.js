@@ -1,3 +1,4 @@
+import ErrorBoundary from "./components/ErrorBoundary";
 import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { auth, firebaseConfigError } from "./components/Login/firebase";
@@ -35,6 +36,7 @@ import AdminManager from "./admin/Manager";
 import AdminCourseMonitoring from "./admin/CourseMonitoring";
 import AdminCompliance from "./admin/Compliance";
 import AdminAttentionReports from "./admin/AttentionReports";
+import AdminWatchProgress from "./admin/WatchProgress";
 import AttentionReports from "./pages/AttentionReports";
 import { legacyRoutes } from "./legacyRoutes";
 import { ThemeProvider } from "./theme/ThemeContext";
@@ -81,7 +83,9 @@ function App() {
         <Router>
           <GalaxyBackground />
           <FloatingSymbols />
-          <AppContent />
+          <ErrorBoundary title="Arya Pathshala hit a problem">
+            <AppContent />
+          </ErrorBoundary>
           <ThemePicker />
         </Router>
       </UserProvider>
@@ -147,6 +151,8 @@ function AppContent() {
   return (
     <>
       {showHeader && <Header user={user} />}
+      {/* A screen that fails (render error, lazy chunk that will not load, throwing cleanup) shows a message instead of a blank page, and the next navigation resets it. */}
+      <ErrorBoundary resetKey={location.pathname}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/courses" element={<CourseListing />} />
@@ -183,6 +189,7 @@ function AppContent() {
           <Route path="monitoring" element={<AdminCourseMonitoring />} />
           <Route path="compliance" element={<AdminCompliance />} />
           <Route path="attention" element={<AdminAttentionReports />} />
+          <Route path="watch-progress" element={<AdminWatchProgress />} />
           <Route path=":section" element={<AdminManager />} />
         </Route>
         <Route
@@ -224,6 +231,7 @@ function AppContent() {
         <Route path="/footer" element={<Footer />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </ErrorBoundary>
     </>
   );
 }

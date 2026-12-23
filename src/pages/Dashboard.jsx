@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, ClipboardList, Sparkles, ListChecks, ScanFace, CalendarDays, NotebookPen, UserCheck } from 'lucide-react';
+import { FileText, ClipboardList, Sparkles, ListChecks, CalendarDays, NotebookPen, UserCheck } from 'lucide-react';
 import { useLearn } from '../components/learn/LearnContext';
 import { COURSES, getCourse, courseLectures, coursePath } from '../data/courses';
 import { TEACHERS, getTeacher } from '../data/teachers';
@@ -9,13 +9,12 @@ import { featuredCourse } from '../data/continueLearning';
 import { courseProgress } from '../data/learnerState';
 import { cameraFeatureEnabled } from '../engagement/faceTracker/cameraAdapter';
 import DashboardLearning from './hub/DashboardLearning';
+import LectureWatchProgress from './hub/LectureWatchProgress';
 import ContinueCard from '../components/learn/ContinueCard';
 import RecentActivity from '../components/learn/RecentActivity';
 import { LogoWatermark } from '../components/learn/BrandBackground';
 import { CATEGORIES } from '../data/categories';
 import { accentStyle, Avatar, ProgressBar, DemoNote, EmptyState } from '../components/learn/shared';
-import { SHOW_LEGACY_TOOLS } from '../legacyTools';
-import { useUser } from '../UserContext';
 
 const QUICK = [
   { to: '/study-material', label: 'Notes & PDFs', icon: FileText },
@@ -24,9 +23,6 @@ const QUICK = [
   { to: '/tutor', label: 'AI Tutor', icon: Sparkles },
 ];
 
-// Face recognition is an admin-only legacy tool. It is hidden here unless the legacy tools are switched on
-// AND the signed-in account is a verified admin. (The route itself is protected either way.)
-const FACE_TOOL = { to: '/facerecog', label: 'Face recognition', icon: ScanFace };
 const TOOLS = [
   { to: '/personalattendance', label: 'Personal attendance', icon: UserCheck },
   { to: '/planner', label: 'Planner', icon: NotebookPen },
@@ -35,7 +31,6 @@ const TOOLS = [
 
 export default function Dashboard() {
   const { user, state } = useLearn();
-  const { isAdmin } = useUser() || {}; // from the signed admin claim, set in App.js
   const name = (user && (user.displayName || user.email)) || 'Student';
   const enrolled = state.enrolled.map(getCourse).filter(Boolean);
   const featured = featuredCourse(state);
@@ -64,8 +59,10 @@ export default function Dashboard() {
 
       <DashboardLearning />
 
+      <LectureWatchProgress />
+
       {cameraFeatureEnabled() && (
-        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; estimates, not learning scores)</span></p>
+        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; approximate estimates, not grades, rankings or attendance, and looking at the screen does not prove learning)</span></p>
       )}
 
       {featured ? (
@@ -159,7 +156,7 @@ export default function Dashboard() {
       <section className="ap-card ap-panel" aria-labelledby="dash-tools">
         <h2 id="dash-tools">More tools</h2>
         <div className="ap-quicklinks">
-          {(SHOW_LEGACY_TOOLS && isAdmin ? [FACE_TOOL, ...TOOLS] : TOOLS).map(({ to, label, icon: Icon }) => (
+          {TOOLS.map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to} className="ap-card ap-quicklink"><Icon size={22} aria-hidden="true" />{label}</Link>
           ))}
         </div>

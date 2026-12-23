@@ -132,7 +132,7 @@ describe('lecture manager', () => {
   test('unpublish toggles the status', async () => {
     renderManager('lectures');
     fireEvent.click(screen.getByRole('button', { name: /unpublish lecture one/i }));
-    await waitFor(() => expect(store.updateItem).toHaveBeenCalledWith('lectures', 'l1', { status: 'unpublished' }));
+    await waitFor(() => expect(store.updateItem).toHaveBeenCalledWith('lectures', 'l1', { status: 'unpublished', unpublishedAt: expect.anything() }));
   });
   test('resource form warns about Drive sharing and rejects bad links', async () => {
     renderManager('resources');

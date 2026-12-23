@@ -2,15 +2,13 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
-// Every legacy page is replaced by a probe that records when it is MOUNTED. A mounted FaceRecog is what
-// would request the camera feed, so "never mounted" is the thing to prove. (jest.mock factories may only
-// use names that start with "mock".)
+// Every legacy page is replaced by a probe that records when it is MOUNTED, so "never mounted" can be proved.
+// (jest.mock factories may only use names that start with "mock".)
 const mockMounted = [];
 const mockProbe = (name) => function Probe() {
   mockMounted.push(name);
   return <div data-testid={`page-${name}`}>{name} page</div>;
 };
-jest.mock("../components/Dashboard/FaceRecog/FaceRecog", () => ({ __esModule: true, default: (p) => mockProbe("facerecog")(p) }));
 jest.mock("../components/DashboardAdmin/Attendance/Attendance", () => ({ __esModule: true, default: (p) => mockProbe("attendance")(p) }));
 jest.mock("../components/Dashboard/StudRegister/StudRegister", () => ({ __esModule: true, default: (p) => mockProbe("studregister")(p) }));
 jest.mock("../components/DashboardAdmin/List/List", () => ({ __esModule: true, default: (p) => mockProbe("list")(p) }));
@@ -22,7 +20,7 @@ jest.mock("../components/ConfigNotice/ConfigNotice", () => ({ __esModule: true, 
 
 const { legacyRoutes, LEGACY_ROUTES } = require("../legacyRoutes");
 
-const ADMIN_ONLY = ["/facerecog", "/attendance", "/studregister", "/list", "/assistant"];
+const ADMIN_ONLY = ["/attendance", "/studregister", "/list", "/assistant"];
 const SIGNED_IN = ["/personalattendance", "/planner", "/schedule"];
 const student = { uid: "s1" };
 const admin = { uid: "a1" };
@@ -93,16 +91,17 @@ describe.each(SIGNED_IN)("student tool %s", (path) => {
   });
 });
 
-test("the face-recognition page is the camera page: it is mounted for an admin only", () => {
-  for (const [ctx, expected] of [[signedOut, 0], [asStudent, 0], [{ user: admin, adminChecked: false, isAdmin: false }, 0], [asAdmin, 1]]) {
+test("the old face-recognition page is gone: /facerecog is not a route for anyone, admin included", () => {
+  expect(LEGACY_ROUTES.map((r) => r.path)).not.toContain("/facerecog");
+  for (const ctx of [signedOut, asStudent, asAdmin]) {
     const { unmount } = open("/facerecog", ctx);
-    expect(mockMounted.filter((n) => n === "facerecog")).toHaveLength(expected);
+    expect(mockMounted).toEqual([]);
     unmount();
   }
 });
 
 test("the access-denied page does not name or describe the page that was refused", () => {
-  open("/facerecog", asStudent);
+  open("/attendance", asStudent);
   const text = document.body.textContent.toLowerCase();
   expect(text).not.toMatch(/face|camera|webcam|attendance|flask|localhost/);
 });

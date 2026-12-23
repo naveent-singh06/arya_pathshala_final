@@ -1,11 +1,9 @@
 import React from "react";
-import { SHOW_LEGACY_TOOLS } from "../../legacyTools";
 import { useNavigate } from "react-router-dom";
 import styles from "./DashboardAdmin.module.css";
 import { auth } from "../Login/firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
 import defaultAvatar from "./Media/avatar-icon.png";
-import faceDetFeature1 from "./Media/face-det-feature1.png";
 import attendanceRecord from "./Media/attendance-record.png";
 import gradingAssistant from "./Media/grading-assistant.jpg";
 import Classroom from "./Media/classroom.png";
@@ -103,35 +101,20 @@ const Dashboard = () => {
             <div className={styles.cardContent}>
               <h2 style={{fontSize:"2rem"}}>AI Tutor</h2>
               <p>Ask doubts in English, Hindi or Hinglish and get</p>
-              <p>step-by-step explanations for Class 9-12, NEET and JEE.</p>
+              <p>step-by-step explanations for Class 9, Class 10 and NEET.</p>
               <p>‎ </p>
               <p className={styles.rightArrow}>→</p>
             </div>
           </div>
           </a>
-
-          {SHOW_LEGACY_TOOLS && (
-          <a href="/facerecog">
-          <div className={styles.card} >
-            <img src={faceDetFeature1} alt="Video Analysis" className={styles.cardImage} />
-            <div className={styles.cardContent}>
-              <h2 style={{fontSize:"2rem"}}>Face Recognition</h2>
-              <p>Accurately identify individuals using AI-powered facial recognition and</p>
-              <p>automate attendance marking with real-time face detection.</p>
-              <p>‎ </p>
-              <p className={styles.rightArrow}>→</p>
-            </div>
-          </div>
-          </a>
-          )}
 
           <a href="/attendance">
           <div className={styles.card}>
             <img src={attendanceRecord} alt="Article Analysis" className={styles.cardImage} />
             <div className={styles.cardContent}>
               <h2 style={{fontSize:"2rem"}}>Attendance Record</h2>
-              <p>Maintain a secure, real-time record of student attendance and</p>
-              <p>easily access and track attendance history for any class.</p>
+              <p>Attendance feature coming soon.</p>
+              <p>No attendance data is available yet.</p>
               <p>‎ </p>
               <p className={styles.rightArrow}>→</p>
             </div>

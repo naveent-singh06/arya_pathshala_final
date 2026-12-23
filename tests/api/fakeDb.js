@@ -1,6 +1,23 @@
 'use strict';
 
 // A small in-memory stand-in for the parts of Firestore (Admin SDK) the lecture-session API uses.
+
+/**
+ * What the real Firestore (Admin SDK) refuses in a document, enforced here so this stand-in cannot hide it: an array directly inside an
+ * array (INVALID_ARGUMENT 3, "Cannot convert an array value in an array value."), a value of undefined (the Admin SDK throws unless
+ * ignoreUndefinedProperties is set, and this project does not set it), a function and a symbol. Checked on the RAW value, before any JSON copy.
+ */
+function assertFirestoreSafe(value, path = 'data', inArray = false) {
+  if (value === undefined) throw Object.assign(new Error(`Cannot use "undefined" as a Firestore value (found at ${path}).`), { code: 'firestore-undefined' });
+  if (typeof value === 'function' || typeof value === 'symbol') throw Object.assign(new Error(`${typeof value} is not a Firestore value (found at ${path}).`), { code: 'firestore-invalid' });
+  if (Array.isArray(value)) {
+    if (inArray) throw Object.assign(new Error(`3 INVALID_ARGUMENT: Cannot convert an array value in an array value. (found at ${path})`), { code: 3 });
+    value.forEach((v, i) => assertFirestoreSafe(v, `${path}[${i}]`, true));
+  } else if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) assertFirestoreSafe(v, `${path}.${k}`, false);
+  }
+}
+
 class FakeDb {
   constructor(seed = {}) {
     this.data = new Map(Object.entries(seed)); // "collection/id" -> object
@@ -9,9 +26,12 @@ class FakeDb {
     this.afterRead = null; // test hook: async (path) => {} awaited AFTER the value was read and BEFORE it is returned: a write made there is missed by this read
     this.beforeRead = null; // test hook: async (path) => {} awaited before every read, so a test can run another request in the MIDDLE of one
     this.versions = new Map(); // path -> number, raised on every write: lets transactions detect a conflicting write, like Firestore
+    this.collVersions = new Map(); // collection path -> number, raised when any document directly inside it is written: lets transactions detect a conflict with a QUERY or collection read (coarse: any write in the collection counts)
   }
   _bump(path) {
     this.versions.set(path, (this.versions.get(path) || 0) + 1);
+    const parent = path.slice(0, path.lastIndexOf('/'));
+    this.collVersions.set(parent, (this.collVersions.get(parent) || 0) + 1);
   }
   async _hook(path) {
     if (this.beforeRead) await this.beforeRead(path);
@@ -26,6 +46,7 @@ class FakeDb {
     const base = `${prefix}${name}`;
     const db = this;
     return {
+      base,
       doc(id) {
         const path = `${base}/${id}`;
         return {
@@ -37,6 +58,7 @@ class FakeDb {
             return { exists: v !== undefined, id, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))) };
           },
           async create(value) {
+            assertFirestoreSafe(value, path);
             if (db.data.has(path)) throw new Error('already exists');
             db._check('create', path);
             db.writes.push(['create', path]);
@@ -44,6 +66,7 @@ class FakeDb {
             db._bump(path);
           },
           async set(value) {
+            assertFirestoreSafe(value, path);
             db._check('set', path);
             db.writes.push(['set', path]);
             db.data.set(path, JSON.parse(JSON.stringify(value)));
@@ -62,6 +85,7 @@ class FakeDb {
         const filters = [[field, op, value]];
         let max = Infinity;
         const q = {
+          base,
           where(f, o, v) {
             filters.push([f, o, v]);
             return q;
@@ -83,6 +107,10 @@ class FakeDb {
         };
         return q;
       },
+      limit(n) {
+        const self = this;
+        return { async get() { const r = await self.get(); return { docs: r.docs.slice(0, n) }; } };
+      },
       async get() {
         await db._hook(`${base}?query`);
         const docs = [];
@@ -96,26 +124,29 @@ class FakeDb {
   /**
    * Optimistic transactions like Firestore's: writes are buffered, and at commit every document READ is checked; if any was
    * written by someone else in the meantime the attempt is thrown away and the function runs again (up to 5 times).
-   * Queries are not tracked. This is still one process, so it models conflicts between interleaved requests, not a real server.
+   * Collection and query reads are tracked at collection level (any write inside the collection after the read is a conflict). This is still one process, so it models conflicts between interleaved requests, not a real server.
    */
   async runTransaction(fn) {
     const db = this;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const reads = new Map();
+      const collReads = new Map(); // collection and query reads, tracked at collection level
       const buffer = [];
       const tx = {
         async get(ref) {
           if (ref.path && !ref.where) reads.set(ref.path, db.versions.get(ref.path) || 0);
+          else if (ref.base !== undefined && !collReads.has(ref.base)) collReads.set(ref.base, db.collVersions.get(ref.base) || 0);
           return ref.get();
         },
-        update(ref, values) { buffer.push(['update', ref.path, values]); },
-        set(ref, values) { buffer.push(['set', ref.path, values]); },
-        create(ref, values) { buffer.push(['create', ref.path, values]); },
+        update(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['update', ref.path, values]); },
+        set(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['set', ref.path, values]); },
+        create(ref, values) { assertFirestoreSafe(values, ref.path); buffer.push(['create', ref.path, values]); },
         delete(ref) { buffer.push(['delete', ref.path]); },
       };
       const result = await fn(tx);
       let conflict = false;
       for (const [path, v] of reads) if ((db.versions.get(path) || 0) !== v) conflict = true;
+      for (const [base, v] of collReads) if ((db.collVersions.get(base) || 0) !== v) conflict = true;
       if (conflict) continue;
       // Commit: validate first, then apply, so a failed transaction changes nothing.
       const view = new Map(db.data);
@@ -136,4 +167,4 @@ class FakeDb {
   }
 }
 
-module.exports = { FakeDb };
+module.exports = { FakeDb, assertFirestoreSafe };
