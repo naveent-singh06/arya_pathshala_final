@@ -47,8 +47,10 @@ test('3. an old chat at 11, 12 or jee can still get a preview, searchText and up
   for (const lvl of RETIRED) {
     await seed(`old-${lvl}`, lvl);
     await assertSucceeds(updateDoc(chatRef(alice(), `old-${lvl}`), { preview: 'new reply', searchText: 'new text', updatedAt: serverTimestamp() }));
-    const snap = await env.withSecurityRulesDisabled((ctx) => getDoc(chatRef(ctx.firestore(), `old-${lvl}`)));
-    assert.equal(snap.data().classLevel, lvl); // the stored level is untouched
+    let stored;
+    await env.withSecurityRulesDisabled(async (ctx) => { stored = (await getDoc(chatRef(ctx.firestore(), `old-${lvl}`))).data(); });
+    assert.equal(stored.classLevel, lvl); // the stored level is untouched
+    assert.equal(stored.preview, 'new reply');
   }
 });
 
