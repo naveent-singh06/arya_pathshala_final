@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp } = require('firebase/firestore');
 
 let env;
 const admin = () => env.authenticatedContext('admin1', { admin: true }).firestore();
@@ -20,7 +20,11 @@ const anon = () => env.unauthenticatedContext().firestore();
 
 const course = (extra = {}) => ({ title: 'Class 10', status: 'published', order: 1, ...extra });
 const batch = (extra = {}) => ({ name: 'Board', classId: 'class-10', status: 'published', order: 1, ...extra });
-const lecture = (extra = {}) => ({ title: 'L', classId: 'class-10', topicId: 't1', youtubeVideoId: 'dQw4w9WgXcQ', status: 'published', order: 1, ...extra });
+// A published lecture is created with publishedAt = server time (firestore.rules: validPublicationOnCreate). Setup only; no assertion depends on it.
+const lecture = (extra = {}) => {
+  const d = { title: 'L', classId: 'class-10', topicId: 't1', youtubeVideoId: 'dQw4w9WgXcQ', status: 'published', order: 1, ...extra };
+  return d.status === 'published' ? { publishedAt: serverTimestamp(), ...d } : d;
+};
 
 test.before(async () => {
   env = await initializeTestEnvironment({

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConsentHandler, evaluateTracking, POLICY_VERSION } = require('../../api/_lib/consent');
 const { createAppCheckGuard } = require('../../api/_lib/appCheck');
-const { MockRes } = require('./helpers');
+const { MockRes, withEntitlements } = require('./helpers');
 const { FakeDb } = require('./fakeDb');
 
 const T0 = Date.UTC(2026, 10, 20, 9, 0, 0);
@@ -23,7 +23,7 @@ const seed = () => ({
   'lectures/LDRAFT': lec('paid-on', { status: 'draft' }),
 });
 function setup(opts = {}) {
-  const db = new FakeDb(seed());
+  const db = new FakeDb(withEntitlements(seed()));
   const clock = { t: T0 };
   let n = 0;
   const handler = createConsentHandler({ verifyIdToken, db, now: () => clock.t, randomId: () => (++n).toString(16).padStart(32, '0'), ...opts });
@@ -39,7 +39,7 @@ const rec = (lectureId = 'LON', ageBand = '18plus', x = {}) => ({ action: 'recor
 test('evaluateTracking: everything missing or unknown means OFF', () => {
   assert.equal(evaluateTracking().eligible, false);
   assert.equal(evaluateTracking({}).eligible, false);
-  const ok = { monitoring: { free: false, allowed: true }, consent: { status: 'student_assent_recorded', policyVersion: POLICY_VERSION, studentAssent: true, ageBand: '18plus', ageVerified: true, guardian: { status: 'not_required' }, expiresAtMs: Date.now() + 1e9 } };
+  const ok = { entitled: true, monitoring: { free: false, allowed: true }, consent: { status: 'student_assent_recorded', policyVersion: POLICY_VERSION, studentAssent: true, ageBand: '18plus', ageVerified: true, guardian: { status: 'not_required' }, expiresAtMs: Date.now() + 1e9 } };
   assert.equal(evaluateTracking({ ...ok, workflowVerified: true }).eligible, true); // only with every safeguard true
   assert.deepEqual(evaluateTracking({ ...ok, workflowVerified: false }).reasons, ['workflow_unavailable']);
   assert.ok(evaluateTracking({ ...ok, monitoring: { free: true, allowed: true }, workflowVerified: true }).reasons.includes('not_available'));
@@ -49,6 +49,12 @@ test('evaluateTracking: everything missing or unknown means OFF', () => {
   assert.ok(evaluateTracking({ ...ok, consent: { ...ok.consent, ageBand: '13to17' }, workflowVerified: true }).reasons.includes('guardian_not_verified'));
   assert.ok(evaluateTracking({ ...ok, consent: { ...ok.consent, ageBand: undefined }, workflowVerified: true }).reasons.includes('guardian_not_verified'));
   assert.ok(evaluateTracking({ ...ok, consent: { ...ok.consent, policyVersion: 'old' }, workflowVerified: true }).reasons.includes('consent_outdated'));
+  // Paid access: absent, false or any non-true value means not entitled, whatever else is satisfied.
+  [undefined, false, 'true', 1, null].forEach((entitled) => {
+    const v = evaluateTracking({ ...ok, entitled, workflowVerified: true });
+    assert.equal(v.eligible, false);
+    assert.deepEqual(v.reasons, ['not_entitled']);
+  });
 });
 
 test('unauthorised: no token, bad token, wrong method, bad body', async () => {

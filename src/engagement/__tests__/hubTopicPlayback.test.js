@@ -92,7 +92,7 @@ test('a monitored lecture shows the Face Tracker panel BELOW the player, not ove
   const video = container.querySelector('.ap-video');
   expect(video.contains(panel)).toBe(false); // never inside the player box
   expect(video.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after it
-  expect(await screen.findByText(/safeguards needed for camera tracking are not ready/i)).toBeTruthy();
+  expect(await screen.findByText(/Camera tracking is currently disabled by the administrator/i)).toBeTruthy();
   expect(gum).not.toHaveBeenCalled();
   expect(global.fetch.mock.calls.every(([url]) => url === '/api/consent')).toBe(true);
 });

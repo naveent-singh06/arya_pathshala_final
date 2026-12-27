@@ -75,4 +75,17 @@ function sseFetch(lines, { ok = true, status = 200, errorText = '' } = {}) {
 const sseChunk = (text, finish = null) =>
   `data: ${JSON.stringify({ choices: [{ delta: { content: text }, finish_reason: finish }] })}`;
 
-module.exports = { MockRes, makeReq, validBody, sseFetch, sseChunk };
+/**
+ * Seed data helper: gives each student an active, long-lived entitlement (the server-written record that proves paid access,
+ * see api/_lib/entitlement.js) for every course in `data`. Free/unclassified courses are still refused by the monitoring rule.
+ */
+function withEntitlements(data, uids = ['alice', 'bob', 'kid', 's1', 's2', 's3', 's4', 's5', 's6'], expiresAtMs = Date.UTC(2040, 0, 1)) {
+  const out = { ...data };
+  Object.keys(data).filter((k) => /^courses\/[^/]+$/.test(k)).forEach((k) => {
+    const courseId = k.split('/')[1];
+    uids.forEach((uid) => { out[`entitlements/${uid}_${courseId}`] = { uid, courseId, status: 'active', grantedBy: 'root', grantedAtMs: 0, expiresAtMs }; });
+  });
+  return out;
+}
+
+module.exports = { MockRes, makeReq, validBody, sseFetch, sseChunk, withEntitlements };

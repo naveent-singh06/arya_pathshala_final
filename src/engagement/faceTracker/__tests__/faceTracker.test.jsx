@@ -62,11 +62,11 @@ test('a working adapter starts only when eligible, and stop() releases it', asyn
 });
 
 test('panel shows honest status: camera not in use, permission not requested, tracking off with the reason', async () => {
-  render(<FaceTrackerPanel lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: offAnswer() })} />);
+  render(<FaceTrackerPanel cameraEnabled lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: offAnswer() })} />);
   await waitFor(() => expect(screen.getByText(/safeguards needed for camera tracking are not ready/i)).toBeInTheDocument());
   expect(screen.getByText('Not in use')).toBeInTheDocument();
   expect(screen.getByText('Not requested')).toBeInTheDocument();
-  expect(screen.getByText(/draft, not yet legally reviewed/i)).toBeInTheDocument();
+  expect(screen.getByTestId('ft-draft-label')).toHaveTextContent(/DRAFT – PENDING LEGAL REVIEW/);
   expect(screen.getByText(/does NOT use your camera/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /stop tracking/i })).toBeInTheDocument();
   expect(screen.queryByText(/save my choice/i)).toBeNull(); // consent form hidden by default
@@ -81,7 +81,7 @@ test('Stop tracking confirms that nothing is using the camera', async () => {
 });
 
 test('server failure or unreachable server means tracking OFF with a clear message', async () => {
-  render(<FaceTrackerPanel lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: { ok: false, status: 0, body: {} } })} />);
+  render(<FaceTrackerPanel cameraEnabled lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: { ok: false, status: 0, body: {} } })} />);
   await waitFor(() => expect(screen.getByText(/could not be checked, so tracking stays off/i)).toBeInTheDocument());
 });
 
@@ -97,7 +97,7 @@ test('consent form (when enabled): needs an age band and the tick; minors are to
   const spy = (a) => (made = makeClient(a));
   render(<FaceTrackerPanel showConsentForm lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={spy} />);
   await waitFor(() => screen.getByText(/save my choice/i));
-  expect(screen.getByText(/parent or guardian must also agree/i)).toBeInTheDocument();
+  expect(screen.getAllByText(/parent or guardian must also agree/i).length).toBeGreaterThan(0);
   const save = screen.getByRole('button', { name: /save my choice/i });
   expect(save).toBeDisabled();
   fireEvent.change(screen.getByLabelText(/your age/i), { target: { value: '13to17' } });
@@ -132,9 +132,9 @@ test('consent client: sends the token, never a uid, and never throws', async () 
 });
 
 test('panel shows age and guardian verification honestly, and never as verified unless the server says so', async () => {
-  render(<FaceTrackerPanel lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: offAnswer({ reasons: ['guardian_not_verified', 'minor_tracking_not_permitted'], consent: { status: 'pending_guardian', ageBand: '13to17', ageVerified: false, guardianStatus: 'pending' } }) })} />);
+  render(<FaceTrackerPanel cameraEnabled lecture={lecture} getToken={() => Promise.resolve('t')} makeClient={clientWith({ eligibility: offAnswer({ reasons: ['guardian_not_verified', 'minor_tracking_not_permitted'], consent: { status: 'pending_guardian', ageBand: '13to17', ageVerified: false, guardianStatus: 'pending' } }) })} />);
   expect(await screen.findByText('Stated by you, not verified')).toBeInTheDocument();
   expect(screen.getByText('Waiting for verification')).toBeInTheDocument();
-  expect(screen.getByText(/A parent or guardian has not agreed/i)).toBeInTheDocument(); // the first reason is shown
+  expect(screen.getByText(/A parent or guardian has not agreed/i)).toBeInTheDocument(); // every applicable reason is shown (see panelReasons.test.jsx)
   expect(screen.queryByText('Verified')).toBeNull();
 });

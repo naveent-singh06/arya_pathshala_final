@@ -15,7 +15,7 @@ const okResponse = (text) => ({ ok: true, status: 200, body: null, text: async (
 const baseArgs = (fetchImpl) => ({
   messages: [{ role: "user", content: "What is velocity?" }],
   subject: "physics",
-  classLevel: "11",
+  classLevel: "10",
   language: "hinglish",
   getToken: async () => "id-token",
   fetchImpl,
@@ -85,7 +85,7 @@ describe("streamTutorReply", () => {
     expect(url).toMatch(/\/api\/tutor$/);
     expect(init.headers.Authorization).toBe("Bearer id-token");
     const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ subject: "physics", classLevel: "11", language: "hinglish" });
+    expect(body).toMatchObject({ subject: "physics", classLevel: "10", language: "hinglish" });
     expect(body.messages).toEqual([{ role: "user", content: "What is velocity?" }]);
   });
 

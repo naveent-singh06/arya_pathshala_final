@@ -4,6 +4,9 @@ import options from "./tutorOptions.json";
 // browser and the server always agree on what is allowed.
 export const SUBJECTS = options.subjects;
 export const LEVELS = options.levels;
+// Levels that older chats may still carry. They are no longer offered; they behave as "auto" (the saved chat is not changed).
+export const RETIRED_LEVELS = options.retiredLevels;
+export const normalizeLevel = (value) => (RETIRED_LEVELS.includes(value) ? "auto" : value);
 export const LANGUAGES = options.languages;
 export const LIMITS = options.limits;
 

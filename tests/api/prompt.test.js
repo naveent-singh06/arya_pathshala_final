@@ -24,7 +24,7 @@ test('system prompt reflects subject and level', () => {
   const p = buildSystemPrompt({ subject: 'biology', classLevel: 'neet' });
   assert.match(p, /Subject focus: Biology/);
   assert.match(p, /NEET-UG/);
-  assert.match(buildSystemPrompt({ classLevel: 'jee' }), /JEE/);
+  assert.match(buildSystemPrompt({ classLevel: '10' }), /Class 10/);
   assert.match(buildSystemPrompt({ classLevel: '9' }), /Class 9/);
 });
 
@@ -41,9 +41,22 @@ test('buildMessages puts the system prompt first and keeps order', () => {
       { role: 'user', content: 'c' },
     ],
     subject: 'physics',
-    classLevel: '11',
+    classLevel: '10',
     language: 'auto',
   });
   assert.equal(out[0].role, 'system');
   assert.deepEqual(out.slice(1).map((m) => m.content), ['a', 'b', 'c']);
+});
+
+test('the prompt only knows Class 9, Class 10 and NEET: no JEE, Class 11 or Class 12', () => {
+  for (const level of ['auto', '9', '10', 'neet', '11', '12', 'jee']) {
+    const p = buildSystemPrompt({ subject: 'physics', classLevel: level });
+    assert.doesNotMatch(p, /\bJEE\b|Class 11|Class 12|Class 9-12|9-12/i, `level ${level}`);
+  }
+  assert.match(buildSystemPrompt({}), /Class 9, Class 10 and for NEET/);
+});
+
+test('an old level (11, 12, jee) gets the same guidance as auto', () => {
+  const auto = buildSystemPrompt({ subject: 'physics', classLevel: 'auto' });
+  for (const old of ['11', '12', 'jee']) assert.equal(buildSystemPrompt({ subject: 'physics', classLevel: old }), auto);
 });

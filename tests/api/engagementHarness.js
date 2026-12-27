@@ -4,7 +4,7 @@
 
 const { createEngagementHandler } = require('../../api/_lib/engagement');
 const { createConsentHandler, POLICY_VERSION } = require('../../api/_lib/consent');
-const { MockRes } = require('./helpers');
+const { MockRes, withEntitlements } = require('./helpers');
 const { FakeDb } = require('./fakeDb');
 
 const T0 = Date.UTC(2026, 10, 20, 9, 0, 0);
@@ -32,7 +32,7 @@ const seed = (extra = {}, { students = UIDS, windows = ['LP'] } = {}) => ({
 });
 
 function setup(opts = {}, data = seed()) {
-  const db = new FakeDb(data);
+  const db = new FakeDb(withEntitlements(data));
   const clock = { t: T0 };
   let n = 0;
   const common = { verifyIdToken, db, now: () => clock.t, randomId: () => (++n).toString(16).padStart(32, '0') };

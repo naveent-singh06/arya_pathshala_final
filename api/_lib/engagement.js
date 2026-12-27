@@ -20,6 +20,7 @@ const { HttpError } = require('./errors');
 const { authenticate } = require('./auth');
 const { requireAdmin } = require('./requireAdmin');
 const { loadLectureContext, CONSENT_WORKFLOW_VERIFIED } = require('./lectureSession');
+const { isActiveEntitlement, readEntitlement } = require('./entitlement');
 const { evaluateTracking, consentId, POLICY_VERSION, MINORS_TRACKING_PERMITTED } = require('./consent');
 const data = require('./engagementData');
 
@@ -228,7 +229,8 @@ function createEngagementHandler(deps) {
     }
     if (ctx.monitoring.free) return { ok: false, code: 'tracking_not_available', reasons: ['not_available'] };
     const snap = await db.collection(CONSENTS).doc(consentId(uid, ctx.classId)).get();
-    const verdict = evaluateTracking({ monitoring: ctx.monitoring, consent: snap.exists ? snap.data() : null, workflowVerified, minorsPermitted, now: now() });
+    const entitled = isActiveEntitlement(await readEntitlement(db, uid, ctx.classId), uid, ctx.classId, now());
+    const verdict = evaluateTracking({ monitoring: ctx.monitoring, consent: snap.exists ? snap.data() : null, entitled, workflowVerified, minorsPermitted, now: now() });
     if (!verdict.eligible) return { ok: false, code: 'not_eligible', reasons: verdict.reasons };
     const state = data.windowState(await readWindow(lectureId), now());
     if (state !== 'open') return { ok: false, code: 'window_not_open', reasons: [state === 'none' ? 'window_not_set' : 'window_closed'] };
@@ -329,7 +331,7 @@ function createEngagementHandler(deps) {
     if (first.data().status !== 'ended') {
       const verdict = await check(user.uid, first.data().lectureId); // consent, age, guardian, course, window and switches, again
       revoked = !verdict.ok;
-      if (revoked && !ending) throw new Refusal(403, 'tracking_revoked', 'Camera tracking is no longer available for this lecture.', verdict.code === 'window_not_open' ? verdict.reasons : ['consent_revoked']);
+      if (revoked && !ending) throw new Refusal(403, 'tracking_revoked', 'Camera tracking is no longer available for this lecture.', verdict.code === 'window_not_open' ? verdict.reasons : verdict.reasons.includes('not_entitled') ? ['not_entitled'] : ['consent_revoked']);
     }
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);

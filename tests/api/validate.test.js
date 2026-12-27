@@ -60,3 +60,14 @@ test('rejects unknown subject, level and language values', () => {
   assert.equal(validateTutorRequest({ ...base, language: 'klingon' }).ok, false);
   assert.equal(validateTutorRequest({ ...base, subject: 'biology', classLevel: 'neet', language: 'hinglish' }).ok, true);
 });
+
+test('old levels 11, 12 and jee are accepted and treated as auto (old chats keep working)', () => {
+  const base = { messages: [msg('user', 'hi')] };
+  for (const old of ['11', '12', 'jee']) {
+    const r = validateTutorRequest({ ...base, classLevel: old });
+    assert.equal(r.ok, true, old);
+    assert.equal(r.value.classLevel, 'auto', old);
+  }
+  for (const ok of ['auto', '9', '10', 'neet']) assert.equal(validateTutorRequest({ ...base, classLevel: ok }).value.classLevel, ok);
+  assert.equal(validateTutorRequest({ ...base, classLevel: 'JEE' }).ok, false);
+});

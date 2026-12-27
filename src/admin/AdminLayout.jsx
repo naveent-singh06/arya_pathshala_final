@@ -6,6 +6,7 @@ import { firebaseConfigError } from '../components/Login/firebase';
 import { BrandMark } from '../components/Header/Header';
 import { AdminContext } from './AdminContext';
 import { Notice } from './ui';
+import ErrorBoundary from '../components/ErrorBoundary';
 import '../styles/admin.css';
 
 const ITEMS = [
@@ -13,6 +14,7 @@ const ITEMS = [
   { to: '/admin/content/courses', label: 'Courses', icon: GraduationCap },
   { to: '/admin/content/monitoring', label: 'Free / paid & monitoring', icon: ScanEye },
   { to: '/admin/content/compliance', label: 'Compliance', icon: ShieldCheck },
+  { to: '/admin/content/watch-progress', label: 'Lecture watch progress', icon: PlayCircle },
   { to: '/admin/content/attention', label: 'Attention estimates', icon: ScanEye },
   { to: '/admin/content/batches', label: 'Batches', icon: Layers },
   { to: '/admin/content/teachers', label: 'Teachers', icon: Users },
@@ -59,8 +61,21 @@ function AdminShell({ user }) {
   const content = useContent({ admin: true });
   const { pathname } = useLocation();
   const [drawer, setDrawer] = useState(false);
-  useEffect(() => setDrawer(false), [pathname]);
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // An effect callback must return nothing or a cleanup FUNCTION. This one used to be
+  // `useEffect(() => window.scrollTo(0, 0), [pathname])`, which returns the VALUE of the call. In current Chromium
+  // `window.scrollTo()` returns a Promise. React keeps whatever an effect returns and calls it as the cleanup the next
+  // time the path changes, so the first sidebar click threw "c is not a function" and, with no error boundary, the whole
+  // app unmounted (blank page). Block bodies make it impossible to return a value by accident.
+  useEffect(() => {
+    setDrawer(false);
+  }, [pathname]);
+  useEffect(() => {
+    try {
+      window.scrollTo(0, 0);
+    } catch (e) {
+      // scrolling is cosmetic; it must never break navigation
+    }
+  }, [pathname]);
 
   return (
     <AdminContext.Provider value={{ user, content }}>
@@ -99,7 +114,8 @@ function AdminShell({ user }) {
           <main className="ap-learn__content" id="main">
             {content.status === 'loading' && <Notice>Loading content…</Notice>}
             {content.status === 'error' && <Notice kind="error">{content.error} <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" onClick={content.reload}>Try again</button></Notice>}
-            <Outlet />
+            {/* One broken section shows a message here; the sidebar stays usable and changing section resets it. */}
+            <ErrorBoundary resetKey={pathname} title="This admin section could not be shown"><Outlet /></ErrorBoundary>
           </main>
         </div>
       </div>

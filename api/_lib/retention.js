@@ -17,6 +17,7 @@ const CONSENTS = 'consents'; // same names as consent.js (kept local so the two 
 const AUDIT = 'auditEvents';
 const ENGAGEMENT = 'engagementSessions';
 const POINTERS = 'activeEngagement';
+const ENTITLEMENTS = 'entitlements'; // paid-access records (see entitlement.js)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DELETES_PER_RUN = 500;
@@ -27,6 +28,7 @@ const ENV_NAMES = {
   consentUnverifiedDays: 'RETENTION_CONSENT_UNVERIFIED_DAYS', // age/guardian never verified, no update for this long
   auditDays: 'RETENTION_AUDIT_DAYS', // audit events older than this
   engagementDays: 'RETENTION_ENGAGEMENT_DAYS', // finished camera-engagement sessions older than this (PENDING LEGAL APPROVAL; unset)
+  entitlementDays: 'RETENTION_ENTITLEMENT_DAYS', // paid-access records that are revoked or expired for longer than this (unset: PENDING DECISION)
 };
 
 const toDays = (v) => {
@@ -76,6 +78,18 @@ async function planCleanup(db, policy, now) {
       if (x.status === 'ended' && older(x.endedAtMs, policy.engagementDays, now)) plan.engagementSessions.push(d.id);
     });
   }
+  if (typeof policy.entitlementDays === 'number') {
+    // Only records that are already OVER (revoked, or expired) and have been for longer than the period. An active
+    // entitlement is never a candidate, whatever its age: this can never end someone's paid access.
+    plan.entitlements = [];
+    const rows = await db.collection(ENTITLEMENTS).get();
+    rows.docs.forEach((d) => {
+      const x = d.data() || {};
+      const over = x.status === 'revoked' ? x.revokedAtMs : x.status === 'active' ? x.expiresAtMs : null;
+      const ended = x.status === 'revoked' || (x.status === 'active' && typeof x.expiresAtMs === 'number' && x.expiresAtMs <= now);
+      if (ended && older(over, policy.entitlementDays, now)) plan.entitlements.push(d.id);
+    });
+  }
   return plan;
 }
 
@@ -83,12 +97,12 @@ async function planCleanup(db, policy, now) {
 async function runCleanup(db, policy, now, { confirm } = {}) {
   const plan = await planCleanup(db, policy, now);
   // The engagement count appears only when an engagement period is configured, so nothing changes while it is unset.
-  const counted = () => ({ consents: plan.consents.length, auditEvents: plan.auditEvents.length, ...(plan.engagementSessions ? { engagementSessions: plan.engagementSessions.length } : {}) });
+  const counted = () => ({ consents: plan.consents.length, auditEvents: plan.auditEvents.length, ...(plan.engagementSessions ? { engagementSessions: plan.engagementSessions.length } : {}), ...(plan.entitlements ? { entitlements: plan.entitlements.length } : {}) });
   if (!policy.defined) return { ran: false, reason: 'no_policy', counts: { consents: 0, auditEvents: 0 } };
   if (!policy.deletionEnabled) return { ran: false, reason: 'deletion_disabled', counts: counted() };
   if (confirm !== true) return { ran: false, reason: 'not_confirmed', counts: counted() };
   let budget = MAX_DELETES_PER_RUN;
-  const done = { consents: 0, auditEvents: 0, ...(plan.engagementSessions ? { engagementSessions: 0 } : {}) };
+  const done = { consents: 0, auditEvents: 0, ...(plan.engagementSessions ? { engagementSessions: 0 } : {}), ...(plan.entitlements ? { entitlements: 0 } : {}) };
   for (const id of plan.consents) {
     if (budget <= 0) break;
     await db.collection(CONSENTS).doc(id).delete();
@@ -109,8 +123,14 @@ async function runCleanup(db, policy, now, { confirm } = {}) {
     done.engagementSessions += 1;
     budget -= 1;
   }
-  const planned = plan.consents.length + plan.auditEvents.length + (plan.engagementSessions ? plan.engagementSessions.length : 0);
-  return { ran: true, reason: 'done', counts: done, truncated: planned > done.consents + done.auditEvents + (done.engagementSessions || 0) };
+  for (const id of plan.entitlements || []) {
+    if (budget <= 0) break;
+    await db.collection(ENTITLEMENTS).doc(id).delete();
+    done.entitlements += 1;
+    budget -= 1;
+  }
+  const planned = plan.consents.length + plan.auditEvents.length + (plan.engagementSessions ? plan.engagementSessions.length : 0) + (plan.entitlements ? plan.entitlements.length : 0);
+  return { ran: true, reason: 'done', counts: done, truncated: planned > done.consents + done.auditEvents + (done.engagementSessions || 0) + (done.entitlements || 0) };
 }
 
 module.exports = { readRetentionPolicy, planCleanup, runCleanup, ENV_NAMES, MAX_DELETES_PER_RUN };

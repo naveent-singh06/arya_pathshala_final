@@ -5,6 +5,7 @@ import { MANAGERS } from './configs';
 import { Field, HierarchyPicker, ConfirmDialog, Notice, StatusBadge, Pager } from './ui';
 import { useAdmin } from './AdminContext';
 import { createItem, createMany, updateItem, deleteItem, applyOrder, describeError } from '../cms/store';
+import { lecturePublicationFields } from '../cms/publication';
 import { clearSocialCache } from '../cms/hooks';
 import { isPaidCourse } from '../engagement/monitoring';
 import { allClasses, byOrder, nextOrder, reorderPairs, difficultyLabel, DIFFICULTIES } from '../cms/model';
@@ -150,8 +151,10 @@ function ManagerInner({ name, cfg }) {
       setMsg({ kind: 'error', text: 'Fix the highlighted fields and try again.' });
       return;
     }
-    const payload = cfg.noStatus ? { ...doc, active: form.active !== false } : { ...doc, status };
     const isNew = editing === 'new';
+    const payload = cfg.noStatus
+      ? { ...doc, active: form.active !== false }
+      : { ...doc, status, ...lecturePublicationFields({ name, previous: isNew ? null : editing, nextStatus: status }) };
     const batchId = name === 'subjects' ? form.addToBatch : '';
     const ok = await run(
       async () => {
@@ -185,7 +188,7 @@ function ManagerInner({ name, cfg }) {
   const toggle = (item) => {
     if (cfg.noStatus) return run(() => updateItem(name, item.id, { active: item.active === false }), item.active === false ? 'Link is now active.' : 'Link hidden from students.');
     const next = item.status === 'published' ? 'unpublished' : 'published';
-    return run(() => updateItem(name, item.id, { status: next }), next === 'published' ? 'Published.' : 'Unpublished. Students no longer see it.');
+    return run(() => updateItem(name, item.id, { status: next, ...lecturePublicationFields({ name, previous: item, nextStatus: next }) }), next === 'published' ? 'Published.' : 'Unpublished. Students no longer see it.');
   };
   const move = (item, dir) => run(() => applyOrder(name, reorderPairs(siblings(item), item.id, dir)), 'Order updated.');
   const remove = async () => {

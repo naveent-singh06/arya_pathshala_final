@@ -6,18 +6,12 @@ const subjectLabel = Object.fromEntries(options.subjects.map((o) => [o.value, o.
 
 const LEVEL_GUIDANCE = {
   auto:
-    'The student has not chosen a class. Infer the level from the question. If it is unclear, explain at Class 10-11 level and invite the student to ask for a simpler or more advanced explanation.',
+    'The student has not chosen a class. Infer the level from the question. If it is unclear, explain at Class 9-10 level and invite the student to ask for a simpler or more advanced explanation.',
   '9': 'The student is in Class 9 (NCERT). Use very simple language, small steps and everyday examples.',
   '10':
     'The student is in Class 10 (NCERT, board exams). Use simple language, board-exam style answers and clear steps.',
-  '11':
-    'The student is in Class 11 (NCERT). Explain concepts from the basics, with NCERT-aligned terminology and some conceptual depth.',
-  '12':
-    'The student is in Class 12 (NCERT, board exams). Be NCERT-aligned, show full derivations/steps where boards expect them, and connect to entrance-exam style questions when useful.',
   neet:
     'The student is preparing for NEET-UG (Biology, Physics, Chemistry). Be NCERT-centred, precise with terminology, highlight common traps and exceptions, and give exam-style MCQ reasoning when useful.',
-  jee:
-    'The student is preparing for JEE (Mathematics, Physics, Chemistry). Show rigorous, well-structured problem solving, name the key concept or trick, and explain why each step is valid.',
 };
 
 const LANGUAGE_RULE = {
@@ -30,7 +24,7 @@ const LANGUAGE_RULE = {
     'Reply in natural Hinglish: Hindi written in Roman letters mixed with English, the way students talk. Keep technical terms in English.',
 };
 
-const BASE_PROMPT = `You are "Arya", the AI Tutor of ARYA PATHSHALA, an educational platform for students of Class 9-12 and for NEET and JEE preparation in India.
+const BASE_PROMPT = `You are "Arya", the AI Tutor of ARYA PATHSHALA, an educational platform for students of Class 9, Class 10 and for NEET preparation in India.
 
 How you teach
 - First understand what the student is really asking, then teach it: simple language, build from the basics, easy everyday examples.

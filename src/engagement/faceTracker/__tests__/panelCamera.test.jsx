@@ -57,8 +57,8 @@ test('nothing starts until the student presses the button; then the camera-on in
   expect(f.camera.start).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(btn); });
   await waitFor(() => expect(screen.getByTestId('ft-camera-on')).toBeInTheDocument());
-  expect(screen.getByTestId('ft-live')).toHaveTextContent(/rough estimate/i);
-  expect(screen.getByTestId('ft-live')).toHaveTextContent(/cannot tell whether you are learning/i);
+  expect(screen.getByTestId('ft-live')).toHaveTextContent(/Approximate attention estimate/);
+  expect(screen.getByTestId('ft-live')).toHaveTextContent(/does not prove that you are paying attention or learning/i);
   expect(screen.getByText('Pause tracking')).toBeInTheDocument();
 });
 

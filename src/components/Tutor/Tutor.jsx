@@ -117,7 +117,7 @@ export default function Tutor({ user, isAdmin = false }) {
               <section className={styles.welcome}>
                 <h1>Hi {user.displayName ? user.displayName.split(" ")[0] : "there"}, I'm Arya.</h1>
                 <p>
-                  Your AI Tutor for Class 9-12, NEET and JEE. Ask me anything in English, हिन्दी or Hinglish. I explain step by step, and I will tell you
+                  Your AI Tutor for Class 9, Class 10 and NEET. Ask me anything in English, हिन्दी or Hinglish. I explain step by step, and I will tell you
                   honestly when I'm not sure.
                 </p>
                 <div className={styles.suggestions}>

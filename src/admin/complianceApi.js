@@ -34,6 +34,11 @@ export function createComplianceClient({ getToken, fetchImpl, endpoint = COMPLIA
     verifyAge: (p) => post({ action: 'admin_verify_age', ...p }),
     verifyGuardian: (p) => post({ action: 'admin_verify_guardian', ...p }),
     withdrawGuardian: (p) => post({ action: 'admin_withdraw_guardian', ...p }),
+    listEntitlements: (reason) => post({ action: 'admin_list_entitlements', reason }),
+    grantEntitlement: (p) => post({ action: 'admin_grant_entitlement', ...p }),
+    revokeEntitlement: (p) => post({ action: 'admin_revoke_entitlement', ...p }),
+    setDemoLecture: (p) => post({ action: 'admin_set_demo_lecture', ...p }),
+    clearDemoLecture: (p) => post({ action: 'admin_clear_demo_lecture', ...p }),
     retentionPlan: () => post({ action: 'admin_retention_plan' }),
     retentionRun: (p) => post({ action: 'admin_retention_run', ...p }),
   };

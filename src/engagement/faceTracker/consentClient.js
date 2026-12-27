@@ -31,5 +31,6 @@ export function createConsentClient({ getToken, fetchImpl, endpoint = CONSENT_EN
     eligibility: (lectureId) => post({ action: 'eligibility', lectureId }),
     record: ({ lectureId, ageBand, policyVersion }) => post({ action: 'record', lectureId, ageBand, studentAssent: true, policyVersion }),
     revoke: (courseId) => post({ action: 'revoke', courseId }),
+    demoStatus: (lectureId) => post({ action: 'demo_status', lectureId }),
   };
 }

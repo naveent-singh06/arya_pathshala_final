@@ -13,7 +13,7 @@ Vercel or a real browser, and the Firestore rules additions are UNVERIFIED (the 
 | Status panel | `src/engagement/faceTracker/FaceTrackerPanel.jsx` | Shown BELOW the lecture video for monitored lectures only. Shows camera, permission, tracking and consent status, the privacy notice, a Stop tracking button and (if consent exists) Withdraw my consent. |
 | Tracker state machine | `trackerController.js` | `off` / `active` / `stopped`. Starts only if the server says `eligible === true` AND a real camera adapter exists. The only adapter today cannot start. |
 | Consent client | `consentClient.js` | Calls `/api/consent`; any failure means tracking OFF. |
-| Privacy text | `consentText.js` | DRAFT, not legally reviewed. `POLICY_VERSION = 'draft-0'`. |
+| Privacy text | `consentText.js` | DRAFT, not legally reviewed. `POLICY_VERSION = 'draft-1'` (earlier `draft-0`); neither is legally approved. |
 | Consent API | `api/consent.js`, `api/_lib/consent.js` | `eligibility`, `record`, `revoke`. Sign-in required, App Check guard (off by default), per-user rate limit, audit events. |
 | Rules | `firestore.rules` | `consents`: owner-only read; `auditEvents`: no client access at all (deny-all); no browser writes to either. Admins read both ONLY through the server API (`api/consent.js`), never from the browser. UNVERIFIED. |
 | Admin controls | existing `src/admin/*` | Lecture, batch and course monitoring settings (Lecture -> Batch -> Course -> OFF) already existed; verified by tests, not rebuilt. |
