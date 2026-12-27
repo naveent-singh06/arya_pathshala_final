@@ -1,0 +1,45 @@
+import React from 'react';
+import { ExternalLink, BookOpen, FlaskConical, Image as ImageIcon, Search } from 'lucide-react';
+import { getStudyResources } from './studyResources';
+import styles from './Tutor.module.css';
+
+const descriptions = {
+  photosynthesis:'Sunlight, water and carbon dioxide help plants form carbohydrates; oxygen is released.',
+  cells:'Prokaryotic cells have a nucleoid; eukaryotic cells have a membrane-bound nucleus and organelles.',
+  membrane:'A simplified channel illustrates net movement down a concentration gradient.',
+  dna:'Simplified DNA with complementary A–T and G–C base pairs, not to scale.',
+  atom:'Schematic helium atom with a nucleus and electron cloud; not literal electron paths.',
+  quadratic:'Example graph of y = x², not necessarily the specific equation in the question.',
+};
+export function TopicIllustration({ visual, title }) {
+  const description = descriptions[visual];
+  if (!description) return null;
+  return <figure className={styles.studyFigure}>
+    <figcaption><ImageIcon size={17} aria-hidden="true"/> <strong>{title} · visual guide</strong></figcaption>
+    <img className={styles.studySvg} src={'/assets/tutor-visuals/' + visual + '.svg'} alt={description} loading="lazy" decoding="async"/>
+    <small>{description} Simplified illustration.</small>
+  </figure>;
+}
+export function ConceptDiagram({ diagram }) {
+  return <figure className={styles.studyFigure}>
+    <figcaption><ImageIcon size={17} aria-hidden="true"/> <strong>{diagram.title}</strong></figcaption>
+    <ol className={diagram.type === 'flow' ? styles.diagramFlow : styles.diagramCompare} aria-label="AI-generated concept diagram">
+      {diagram.nodes.map((n,i)=><li key={i}><strong>{n.label}</strong><span>{n.detail}</span></li>)}
+    </ol><small>AI-generated concept diagram · verify with your textbook.</small>
+  </figure>;
+}
+export default function StudyExtras({ question, subject }) {
+  const {topic, links, googleUrl}=getStudyResources(question,subject);
+  return <section className={styles.studyExtras} aria-label="Visual learning and resources">
+    {topic?.visual && <TopicIllustration visual={topic.visual} title={topic.title}/>}
+    <details className={styles.studyResources} open={topic ? true : undefined}>
+      <summary><BookOpen size={18} aria-hidden="true"/> <strong>{topic ? 'Explore this topic' : 'Explore learning resources'}</strong></summary>
+      <p className={styles.studyHint}>Suggested reading and practical activities from educational publishers. These are not live web citations.</p>
+      <div className={styles.sourceGrid}>{links.map(r=><a className={styles.sourceCard} key={r.url} href={r.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        <span className={styles.sourceKind}>{r.kind === 'Interactive simulation' ? <FlaskConical size={15} aria-hidden="true"/> : <BookOpen size={15} aria-hidden="true"/>}{r.kind}</span>
+        <strong>{r.label}</strong><span>{r.publisher} <ExternalLink size={14} aria-hidden="true"/></span>
+      </a>)}</div>
+      {googleUrl && <a className={styles.studySearch} href={googleUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><Search size={16} aria-hidden="true"/> Search this topic on Google <ExternalLink size={14} aria-hidden="true"/></a>}
+    </details>
+  </section>;
+}

@@ -60,3 +60,12 @@ test('an old level (11, 12, jee) gets the same guidance as auto', () => {
   const auto = buildSystemPrompt({ subject: 'physics', classLevel: 'auto' });
   for (const old of ['11', '12', 'jee']) assert.equal(buildSystemPrompt({ subject: 'physics', classLevel: old }), auto);
 });
+
+
+test('visual tutoring asks for bounded concepts and does not claim web retrieval', () => {
+  const p = buildSystemPrompt({});
+  assert.match(p, /arya-diagram/);
+  assert.match(p, /safe practical example/);
+  assert.match(p, /Do not invent external links/);
+  assert.match(p, /cannot browse the internet/);
+});
