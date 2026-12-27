@@ -4,7 +4,6 @@ import styles from "./DashboardAdmin.module.css";
 import { auth } from "../Login/firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
 import defaultAvatar from "./Media/avatar-icon.png";
-import faceDetFeature1 from "./Media/face-det-feature1.png";
 import attendanceRecord from "./Media/attendance-record.png";
 import gradingAssistant from "./Media/grading-assistant.jpg";
 import Classroom from "./Media/classroom.png";
@@ -29,7 +28,7 @@ const Dashboard = () => {
       {/* Sidebar */}
       <aside className={styles.sidebar}>
         <a href="/">
-        <div className={styles.logo}>NeuraClass</div>
+        <div className={styles.logo}>ARYA PATHSHALA</div>
         </a>
         <hr style={{width:"100%"}}></hr>
         <nav className={styles.nav}>
@@ -62,6 +61,16 @@ const Dashboard = () => {
                 <img style={{ marginTop: "-1px" }} src={Class} alt="Schedule" className={styles.icon} /> Class Schedule
               </a>
             </li>
+            <li>
+              <a href="/admin/content">
+                <img style={{ marginTop: "-1px" }} src={featureICO} alt="Content Manager" className={styles.icon} /> Content Manager
+              </a>
+            </li>
+            <li>
+              <a href="/tutor">
+                <img style={{ marginTop: "-1px" }} src={Classroom} alt="AI Tutor" className={styles.icon} /> AI Tutor
+              </a>
+            </li>
           </ul>
         </nav>
         <div style={{marginLeft:"10px"}}><button onClick={handleSignOut} className={styles.signOutButton}>Sign Out</button></div>
@@ -86,13 +95,13 @@ const Dashboard = () => {
 
         {/* Feature Cards */}
         <div className={styles.grid}>
-          <a href="/facerecog">
-          <div className={styles.card} >
-            <img src={faceDetFeature1} alt="Video Analysis" className={styles.cardImage} />
+          <a href="/tutor">
+          <div className={`${styles.card} ${styles.fullWidth}`}>
+            <img src={Classroom} alt="AI Tutor" className={styles.cardImage} />
             <div className={styles.cardContent}>
-              <h2 style={{fontSize:"2rem"}}>Face Recognition</h2>
-              <p>Accurately identify individuals using AI-powered facial recognition and</p>
-              <p>automate attendance marking with real-time face detection.</p>
+              <h2 style={{fontSize:"2rem"}}>AI Tutor</h2>
+              <p>Ask doubts in English, Hindi or Hinglish and get</p>
+              <p>step-by-step explanations for Class 9, Class 10 and NEET.</p>
               <p>‎ </p>
               <p className={styles.rightArrow}>→</p>
             </div>
@@ -104,8 +113,8 @@ const Dashboard = () => {
             <img src={attendanceRecord} alt="Article Analysis" className={styles.cardImage} />
             <div className={styles.cardContent}>
               <h2 style={{fontSize:"2rem"}}>Attendance Record</h2>
-              <p>Maintain a secure, real-time record of student attendance and</p>
-              <p>easily access and track attendance history for any class.</p>
+              <p>Attendance feature coming soon.</p>
+              <p>No attendance data is available yet.</p>
               <p>‎ </p>
               <p className={styles.rightArrow}>→</p>
             </div>
@@ -125,18 +134,14 @@ const Dashboard = () => {
           </div>
           </a>
 
-          <a href="/list">
-          <div className={`${styles.card} ${styles.fullWidth}`}>
-            <img src={Classroom} alt="News Summarizer" className={styles.cardImage} />
+          <div className={`${styles.card} ${styles.fullWidth}`} data-testid="student-management-card">
+            <img src={Classroom} alt="" className={styles.cardImage} />
             <div className={styles.cardContent}>
-              <h2 style={{fontSize:"2rem"}}>Class List</h2>
-              <p>View and manage student rosters for different courses and</p>
-              <p>keep track of enrolled students with an organized list.</p>
-              <p>‎ </p>
-              <p className={styles.rightArrow}>→</p>
+              <h2 style={{fontSize:"2rem"}}>Student Management</h2>
+              <p>Student Management — Coming Soon.</p>
+              <p>No student data is shown here yet.</p>
             </div>
           </div>
-          </a>
         </div>
 
         <footer className={styles.footer}>

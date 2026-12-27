@@ -1,0 +1,83 @@
+name: Tests and Firestore rules
+
+# Two independent jobs. Neither uses secrets, deploys anything, or touches the real Firebase project:
+#   unit  - API tests, React tests and the production build (no emulator needed).
+#   rules - the Firestore security-rules tests, run against a LOCAL emulator on the runner.
+# The rules job fails loudly if the emulator cannot be downloaded or if zero tests ran; it never reports a pass it did not earn.
+# Nothing here runs unless the owner pushes, opens a pull request, or starts it by hand ("Run workflow").
+on:
+  pull_request:
+  push:
+    branches: [phase1-ai-tutor]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:api
+      - run: CI=true npx react-scripts test --watchAll=false
+      - run: npm run build
+        env:
+          CI: 'false'
+
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - name: Cache the Firestore emulator
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firestore-emulator-${{ runner.os }}-firebase-tools-13
+      - name: Download the Firestore emulator (3 tries; fails the job if it cannot)
+        run: |
+          for i in 1 2 3; do
+            if npx --yes firebase-tools@13 setup:emulators:firestore; then exit 0; fi
+            echo "Emulator download failed (try $i of 3)."; sleep 15
+          done
+          echo "::error::The Firestore emulator could not be downloaded, so the rules tests did NOT run."
+          exit 1
+      - name: Run the rules tests
+        run: |
+          set -o pipefail
+          npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-arya-rules "node --test --test-concurrency=1 --test-reporter=tap tests/rules/*.test.js" | tee rules-output.txt
+      - name: Make sure tests really ran and none failed
+        run: |
+          grep -E "^# tests [1-9][0-9]*$" rules-output.txt
+          grep -E "^# fail 0$" rules-output.txt
+      - name: Keep the log if something went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rules-test-log
+          path: rules-output.txt
+          if-no-files-found: ignore

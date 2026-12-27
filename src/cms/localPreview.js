@@ -1,0 +1,110 @@
+// Explicitly isolated, localhost-only visual fixture. Never supplies Firebase auth or admin access.
+import { useEffect, useMemo, useState } from 'react';
+import { COURSES } from '../data/courses';
+import CELL_TOPICS from '../data/cellTopics.json';
+import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
+import { COLLECTIONS } from './model';
+
+export function canUseLocalPreview(hasDatabase, hostname) {
+  return process.env.NODE_ENV === 'development' && !hasDatabase &&
+    ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname);
+}
+
+export function buildLocalPreview() {
+  const data = Object.fromEntries(COLLECTIONS.map((name) => [name, []]));
+  data.socialLinks = [];
+  for (const course of COURSES) {
+    const id = `preview-${course.id}`;
+    const subjectIds = [];
+    for (const subject of course.subjects) {
+      const sid = `${id}-${subject.slug}`;
+      subjectIds.push(sid);
+      data.subjects.push({ id: sid, classId: course.categoryId, name: subject.name, order: subjectIds.length, status: 'published' });
+      const cellFirst = course.categoryId === 'neet' && subject.name === 'Biology';
+      const chapters = cellFirst ? NEET_BIOLOGY.map((entry) => {
+        const number = NEET_BIOLOGY.filter(e => e.grade === entry.grade).findIndex(e => e.title === entry.title) + 1;
+        const existing = subject.chapters.find(ch => ch.title.toLowerCase() === entry.title.toLowerCase());
+        return { ...entry, index: existing?.index || `ncert-${entry.grade}-${number}`, number, topics: entry.topics || CELL_TOPICS };
+      }) : subject.chapters;
+      for (const [chapterOffset, chapter] of chapters.entries()) {
+        const cid = `${sid}-chapter-${chapter.index}`;
+        data.chapters.push({ id: cid, classId: course.categoryId, subjectId: sid, number: chapter.number || chapterOffset + 1, title: chapter.title, ...(chapter.grade ? { grade: chapter.grade } : {}), order: chapterOffset + 1, status: 'published' });
+        if (cellFirst && chapter.topics) {
+          chapter.topics.forEach(([title, difficulty, questionType], index) => {
+            const tid = index === 0 ? cid + '-topic' : cid + '-cell-topic-' + (index + 1);
+            data.topics.push({ id: tid, classId: course.categoryId, subjectId: sid, chapterId: cid, title, difficulty, questionType, order: index + 1, status: 'published', description: 'NEET Biology syllabus preview. Teacher videos, DPPs and PDF notes are not yet published.' });
+            if (course.id === 'neet-topic-wise' && chapter.title === 'Cell: The Unit of Life' && title === 'Prokaryotic and eukaryotic cells') {
+              data.lectures.push({ id: tid + '-video', classId: 'neet', subjectId: sid, chapterId: cid, topicId: tid, status: 'published', title: 'Prokaryotic cell | Cell | NEET One Shot', teacherName: 'Prem', youtubeVideoId: 'Hh_hNQIMCp0', order: 1, description: 'Teacher-supplied YouTube lecture, local preview only.' });
+            }
+            if (chapter.title === 'Cell: The Unit of Life' && index === 0) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Easy', question: 'Demo practice: which principle is part of modern cell theory?', options: ['All new cells arise from existing cells', 'Only animals contain cells', 'Cells have no genetic information', 'All cells contain a nucleus'], correctIndex: 0, explanation: 'New cells arise from existing cells. Prokaryotes lack membrane-bound nuclei.', order: 1 });
+            if (chapter.title === 'Cell: The Unit of Life' && index === 9) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Hard', question: 'Demo practice: an animal cell placed in a concentrated salt solution loses volume. What best explains this?', options: ['Water enters by active transport', 'Water leaves by osmosis', 'Salt is pumped out without energy', 'Water moves into the cell by osmosis'], correctIndex: 1, explanation: 'The hypertonic solution draws water out by osmosis.', order: 1 });
+          });
+          continue;
+        }
+        const mode = course.id === 'neet-pyq-series' ? 'PYQ practice' : course.id === 'neet-practice' ? 'Chapter practice' : 'Topic overview';
+        data.topics.push({ id: `${cid}-topic`, classId: course.categoryId, subjectId: sid, chapterId: cid,
+          title: `${chapter.title} — ${mode}`, description: 'Local structure preview only. Teachers have not published real resources in this test environment.', difficulty: 'Easy', order: 1, status: 'published' });
+      }
+    }
+    data.batches.push({ id, classId: course.categoryId, name: course.title, description: course.description, duration: course.duration,
+      subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id });
+  }
+  return data;
+}
+
+const DATA = buildLocalPreview();
+const KEY = 'arya-local-preview-v1';
+const EVENT = 'arya-local-preview-changed';
+const empty = () => ({ progress: {}, enrolled: [], notes: {}, lectureProgress: {}, profile: {} });
+function read() {
+  try { return { ...empty(), ...JSON.parse(window.localStorage.getItem(KEY) || '{}') }; }
+  catch (e) { return empty(); }
+}
+function edit(fn) {
+  const next = fn(read());
+  window.localStorage.setItem(KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(EVENT));
+}
+export function recordLocalLectureProgress(lecture, duration, coverage) {
+  if (!canUseLocalPreview(false, window.location.hostname) || !Number.isFinite(duration) || duration <= 0 || !coverage.length) return;
+  edit(s => {
+    const before = s.lectureProgress[lecture.id]?.coverage || [];
+    const combined = [...before, ...coverage].filter(r => Array.isArray(r) && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[1] > r[0])
+      .map(([a,b]) => [Math.max(0, Math.min(a,duration)), Math.max(0, Math.min(b,duration))]).sort((a,b) => a[0]-b[0]);
+    const merged = [];
+    combined.forEach(([a,b]) => { const last = merged[merged.length-1]; if (last && a <= last[1]) last[1] = Math.max(last[1],b); else merged.push([a,b]); });
+    if (merged.length > 250) return s;
+    const watched = merged.reduce((n,[a,b]) => n + b-a, 0);
+    return { ...s, lectureProgress: { ...s.lectureProgress, [lecture.id]: { lectureId: lecture.id, lectureTitle: lecture.title, topicId: lecture.topicId, duration, watchedSeconds: Math.floor(watched), percent: Math.min(100, Math.floor(100*watched/duration)), coverage: merged } } };
+  });
+}
+export function useLocalPreview(enabled) {
+  const [state, setState] = useState(empty);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const sync = () => setState(read());
+    sync();
+    window.addEventListener(EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener(EVENT, sync); window.removeEventListener('storage', sync); };
+  }, [enabled]);
+  const progress = useMemo(() => Object.fromEntries(Object.entries(state.progress).map(([id, p]) => [id, { ...p, lastStudiedAt: { toMillis: () => p.at || 0 } }])), [state.progress]);
+  const actions = useMemo(() => {
+    const change = async (id, fn) => edit((s) => ({ ...s, progress: { ...s.progress, [id]: { ...fn(s.progress[id] || {}), at: Date.now() } } }));
+    return {
+      setCompleted: (id, completed) => change(id, (p) => ({ ...p, completed })),
+      setBookmarked: (id, bookmarked) => change(id, (p) => ({ ...p, bookmarked })),
+      visit: (id, title) => change(id, (p) => ({ ...p, title })),
+      recordAttempt: (id, score, total, set) => change(id, (p) => ['dpp','pyq','quiz'].includes(set)
+        ? { ...p, [`${set}Attempts`]: (p[`${set}Attempts`] || 0) + 1, [`${set}LastScore`]: score, [`${set}LastTotal`]: total }
+        : { ...p, attempts: (p.attempts || 0) + 1, lastScore: score, lastTotal: total }),
+    };
+  }, []);
+  return enabled ? {
+    data: DATA, user: null, isAdmin: false, localPreview: true, progress, progressActions: actions,
+    enrolled: state.enrolled, notes: state.notes, lectureProgress: state.lectureProgress, profile: state.profile, savePreviewProfile: async (profile) => edit(s => ({ ...s, profile })),
+    enroll: async (id) => edit((s) => ({ ...s, enrolled: [...new Set([...s.enrolled, id])] })),
+    leave: async (id) => edit((s) => ({ ...s, enrolled: s.enrolled.filter((x) => x !== id) })),
+    savePreviewNote: async (id, text) => edit((s) => ({ ...s, notes: { ...s.notes, [id]: text } })),
+  } : null;
+}
