@@ -75,3 +75,27 @@ export async function listPrivatePreviewDevices(stream) {
   if (!ownCameraCheckAllowed() || !stream?.getVideoTracks().some(track => track.readyState === 'live')) return [];
   return navigator.mediaDevices.enumerateDevices();
 }
+// Presentation-only self-view: a signed administrator on the exact HTTPS live
+// site may manually opt in to view their own camera. No frames are analysed,
+// transmitted, recorded or written to account records. The student adapter and
+// the development-only private gaze laboratory remain unchanged.
+export const presenterPreviewAllowed = (origin = typeof window !== 'undefined' ? window.location.origin : '', secure = typeof window !== 'undefined' && window.isSecureContext) =>
+  secure === true && origin === 'https://arya-pathshala-final.vercel.app';
+
+export const presenterConsentAuthorized = (consent, claims) => consent === true && claims?.admin === true;
+
+async function presenterAuthorized(user, consent) {
+  if (!presenterPreviewAllowed() || consent !== true || !user) return false;
+  const token = await user.getIdTokenResult();
+  return presenterConsentAuthorized(consent, token?.claims);
+}
+
+export async function requestPresenterPreview({ user, consent, deviceId } = {}) {
+  if (!await presenterAuthorized(user, consent) || document.hidden) throw new Error('Presenter self-view unavailable');
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 10, max: 15 }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }) }, audio: false });
+}
+
+export async function listPresenterPreviewDevices({ user, consent, stream } = {}) {
+  if (!await presenterAuthorized(user, consent) || !stream?.getVideoTracks().some(track => track.readyState === 'live')) return [];
+  return navigator.mediaDevices.enumerateDevices();
+}
