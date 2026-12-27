@@ -1,7 +1,9 @@
 import biologyCurriculum from '../../data/neetBiologyCurriculum.json';
+import { getReferenceBooks, REFERENCE_BOOKS } from './referenceBooks';
 
 // Vetted resource URLs, no remote requests. A Google search link uses only a fixed academic topic.
-const ncert = { label: 'NCERT textbooks', publisher: 'NCERT', kind: 'Textbook', url: 'https://ncert.nic.in/textbook.php' };
+const ncert = { label: 'NCERT textbooks (first priority)', publisher: 'NCERT', kind: '1 · Read first', url: 'https://ncert.nic.in/textbook.php' };
+const exemplar = { label: 'NCERT Exemplar Problems', publisher: 'NCERT', kind: '2 · Practice next', url: 'https://ncert.nic.in/exemplar-problems.php?ln=en' };
 const phet = (slug, label) => ({ label, publisher: 'PhET · University of Colorado Boulder', kind: 'Interactive simulation', url: 'https://phet.colorado.edu/en/simulations/' + slug });
 const openstax = (slug, label) => ({ label, publisher: 'OpenStax', kind: 'Illustrated reading', url: 'https://openstax.org/books/biology-2e/pages/' + slug });
 const hhmi = (slug, label) => ({ label, publisher: 'HHMI BioInteractive', kind: 'Animation', url: 'https://www.biointeractive.org/classroom-resources/' + slug });
@@ -44,11 +46,12 @@ export function getStudyResources(question, subject = 'general') {
   const matched = TOPICS.find(t => t.match.test(q)) || curriculumMatch(q, subject);
   if (matched) {
     const query = matched.title + ' education (site:ncert.nic.in OR site:phet.colorado.edu OR site:openstax.org OR site:biointeractive.org)';
-    return { topic: matched, links: [...matched.links, ncert], googleUrl: 'https://www.google.com/search?q=' + encodeURIComponent(query) };
+    return { topic: matched, links: [ncert, exemplar, ...matched.links], books: getReferenceBooks(q, subject, matched.id), googleUrl: 'https://www.google.com/search?q=' + encodeURIComponent(query) };
   }
   return {
     topic: null,
-    links: [ncert, ...(subject === 'mathematics' ? [mathLibrary] : ['physics','chemistry','biology','general'].includes(subject) ? [simLibrary] : [])],
+    links: [ncert, exemplar, ...(subject === 'mathematics' ? [mathLibrary] : ['physics','chemistry','biology','general'].includes(subject) ? [simLibrary] : [])],
+    books: getReferenceBooks(q, subject),
     googleUrl: null,
   };
 }
@@ -68,5 +71,5 @@ export function parseTutorDiagram(raw) {
     return { title: data.title.trim(), type: data.type, nodes };
   } catch { return null; }
 }
-const allowedLinks = new Set([ncert.url, simLibrary.url, mathLibrary.url, ...TOPICS.flatMap(t => t.links.map(r => r.url))]);
+const allowedLinks = new Set([ncert.url, exemplar.url, simLibrary.url, mathLibrary.url, ...TOPICS.flatMap(t => t.links.map(r => r.url)), ...Object.values(REFERENCE_BOOKS).flatMap(books => books.map(b => b.url))]);
 export function isTrustedStudyUrl(url) { return typeof url === 'string' && allowedLinks.has(url); }

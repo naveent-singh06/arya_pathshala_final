@@ -56,3 +56,20 @@ test('valid generated concepts render as labelled nodes; invalid content cannot 
  expect(parseTutorDiagram(raw.replace('Evaporation','https://evil.test'))).toBeNull();
  expect(parseTutorDiagram('{"title":')).toBeNull();
 });
+
+test('NCERT textbooks and Exemplar always come before optional sources',()=>{
+ const r=getStudyResources('Explain prokaryotic cells','biology');
+ expect(r.links[0].publisher).toBe('NCERT');
+ expect(r.links[0].url).toContain('textbook.php');
+ expect(r.links[1].url).toContain('exemplar-problems.php');
+ expect(r.books.some(b=>b.label.includes('Fingertips'))).toBe(true);
+ expect(r.books.some(b=>b.label.includes("Trueman"))).toBe(true);
+});
+test('optional references are subject-specific and official, not imported book data',()=>{
+ const r=getStudyResources('Newton laws','general');
+ expect(r.books.some(b=>b.label.includes('Verma'))).toBe(true);
+ expect(r.books.every(b=>isTrustedStudyUrl(b.url))).toBe(true);
+ expect(getStudyResources('quadratic equation','general').books.some(b=>b.label.includes('Tewani'))).toBe(true);
+ expect(getStudyResources('organic chemistry','chemistry').books.some(b=>b.label.includes('Chouhan'))).toBe(true);
+ expect(getStudyResources('my private question').books).toEqual([]);
+});

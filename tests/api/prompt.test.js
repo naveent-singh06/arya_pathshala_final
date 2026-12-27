@@ -48,12 +48,13 @@ test('buildMessages puts the system prompt first and keeps order', () => {
   assert.deepEqual(out.slice(1).map((m) => m.content), ['a', 'b', 'c']);
 });
 
-test('the prompt only knows Class 9, Class 10 and NEET: no JEE, Class 11 or Class 12', () => {
-  for (const level of ['auto', '9', '10', 'neet', '11', '12', 'jee']) {
-    const p = buildSystemPrompt({ subject: 'physics', classLevel: level });
-    assert.doesNotMatch(p, /\bJEE\b|Class 11|Class 12|Class 9-12|9-12/i, `level ${level}`);
-  }
-  assert.match(buildSystemPrompt({}), /Class 9, Class 10 and for NEET/);
+test('NCERT is first priority; JEE-style extension is available only as requested depth', () => {
+  const p = buildSystemPrompt({});
+  assert.match(p, /NCERT-first teaching is the default/);
+  assert.match(p, /explicitly asks for JEE-style depth/);
+  assert.match(p, /not a course enrollment option/);
+  assert.match(p, /Never claim you read, trained on or retrieved/);
+  assert.match(p, /Class 9, Class 10 and for NEET/);
 });
 
 test('an old level (11, 12, jee) gets the same guidance as auto', () => {
