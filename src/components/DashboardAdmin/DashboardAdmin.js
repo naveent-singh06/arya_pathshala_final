@@ -134,18 +134,14 @@ const Dashboard = () => {
           </div>
           </a>
 
-          <a href="/list">
-          <div className={`${styles.card} ${styles.fullWidth}`}>
-            <img src={Classroom} alt="News Summarizer" className={styles.cardImage} />
+          <div className={`${styles.card} ${styles.fullWidth}`} data-testid="student-management-card">
+            <img src={Classroom} alt="" className={styles.cardImage} />
             <div className={styles.cardContent}>
-              <h2 style={{fontSize:"2rem"}}>Class List</h2>
-              <p>View and manage student rosters for different courses and</p>
-              <p>keep track of enrolled students with an organized list.</p>
-              <p>‎ </p>
-              <p className={styles.rightArrow}>→</p>
+              <h2 style={{fontSize:"2rem"}}>Student Management</h2>
+              <p>Student Management — Coming Soon.</p>
+              <p>No student data is shown here yet.</p>
             </div>
           </div>
-          </a>
         </div>
 
         <footer className={styles.footer}>

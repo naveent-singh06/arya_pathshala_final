@@ -10,8 +10,6 @@ const mockProbe = (name) => function Probe() {
   return <div data-testid={`page-${name}`}>{name} page</div>;
 };
 jest.mock("../components/DashboardAdmin/Attendance/Attendance", () => ({ __esModule: true, default: (p) => mockProbe("attendance")(p) }));
-jest.mock("../components/Dashboard/StudRegister/StudRegister", () => ({ __esModule: true, default: (p) => mockProbe("studregister")(p) }));
-jest.mock("../components/DashboardAdmin/List/List", () => ({ __esModule: true, default: (p) => mockProbe("list")(p) }));
 jest.mock("../components/DashboardAdmin/Assistant/Assistant", () => ({ __esModule: true, default: (p) => mockProbe("assistant")(p) }));
 jest.mock("../components/Dashboard/PersonalAttendance/PersonalAttendance", () => ({ __esModule: true, default: (p) => mockProbe("personalattendance")(p) }));
 jest.mock("../components/Dashboard/Planner/Planner", () => ({ __esModule: true, default: (p) => mockProbe("planner")(p) }));
@@ -20,7 +18,7 @@ jest.mock("../components/ConfigNotice/ConfigNotice", () => ({ __esModule: true, 
 
 const { legacyRoutes, LEGACY_ROUTES } = require("../legacyRoutes");
 
-const ADMIN_ONLY = ["/attendance", "/studregister", "/list", "/assistant"];
+const ADMIN_ONLY = ["/attendance", "/assistant"];
 const SIGNED_IN = ["/personalattendance", "/planner", "/schedule"];
 const student = { uid: "s1" };
 const admin = { uid: "a1" };
@@ -104,4 +102,17 @@ test("the access-denied page does not name or describe the page that was refused
   open("/attendance", asStudent);
   const text = document.body.textContent.toLowerCase();
   expect(text).not.toMatch(/face|camera|webcam|attendance|flask|localhost/);
+});
+
+test("the retired student list and registration pages have no route for anyone, admin included", () => {
+  const paths = LEGACY_ROUTES.map((r) => r.path);
+  expect(paths).not.toContain("/list");
+  expect(paths).not.toContain("/studregister");
+  for (const ctx of [signedOut, asStudent, asAdmin]) {
+    for (const path of ["/list", "/studregister"]) {
+      const { unmount } = open(path, ctx);
+      expect(mockMounted).toEqual([]);
+      unmount();
+    }
+  }
 });

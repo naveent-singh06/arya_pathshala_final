@@ -34,7 +34,7 @@ test("the other student tools are still listed", () => {
 
 test("the admin dashboard keeps its other cards", () => {
   const r = wrap(DashboardAdmin);
-  for (const href of ["/attendance", "/assistant", "/list"]) expect(r.container.querySelector(`a[href="${href}"]`)).not.toBeNull();
+  for (const href of ["/attendance", "/assistant"]) expect(r.container.querySelector(`a[href="${href}"]`)).not.toBeNull();
 });
 
 test("the admin Attendance card no longer promises a live attendance record", () => {
@@ -42,4 +42,13 @@ test("the admin Attendance card no longer promises a live attendance record", ()
   const card = r.container.querySelector('a[href="/attendance"]');
   expect(card.textContent).toMatch(/coming soon/i);
   expect(card.textContent).not.toMatch(/real-time|secure/i);
+});
+
+test("the Class List link is gone; Student Management is a non-link Coming Soon card with no student data", () => {
+  wrap(DashboardAdmin);
+  expect(screen.queryByRole("link", { name: /class list/i })).toBeNull();
+  expect(screen.queryByRole("link", { name: /student management/i })).toBeNull();
+  const card = screen.getByTestId("student-management-card");
+  expect(card).toHaveTextContent(/student management/i);
+  expect(card).toHaveTextContent(/coming soon/i);
 });
