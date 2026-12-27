@@ -23,7 +23,7 @@ function SettingSelect({ label, value, options, onChange }) {
   );
 }
 
-export default function Tutor({ user, isAdmin = false }) {
+export default function Tutor({ user }) {
   const navigate = useNavigate();
   const [topicParams] = useSearchParams();
   const topic = (topicParams.get('topic') || '').slice(0, 200);
@@ -62,7 +62,7 @@ export default function Tutor({ user, isAdmin = false }) {
     if (window.confirm("Clear all messages in this chat? This cannot be undone.")) tutor.clearChat();
   };
 
-  const goBack = () => navigate(isAdmin ? "/dashboardadmin" : "/dashboard");
+  const goBack = () => navigate("/");
 
   return (
     <div className={styles.page}>
@@ -93,9 +93,9 @@ export default function Tutor({ user, isAdmin = false }) {
           <button type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} onClick={() => setSidebarOpen(true)} aria-label="Open chat list">
             <Menu size={22} />
           </button>
-          <button type="button" className={styles.backBtn} onClick={goBack} aria-label="Back to dashboard">
+          <button type="button" className={styles.backBtn} onClick={goBack} aria-label="Back to homepage">
             <ArrowLeft size={18} />
-            <span>Dashboard</span>
+            <span>Home</span>
           </button>
           <Link to="/" className={styles.brand}>
             ARYA PATHSHALA

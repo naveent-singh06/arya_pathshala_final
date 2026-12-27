@@ -3,8 +3,8 @@ import { Navigate } from "react-router-dom";
 
 const loadingStyle = { minHeight: "100vh", display: "grid", placeItems: "center", fontWeight: 700, letterSpacing: "0.1em" };
 
-/** Where a signed-in person goes from /login: admins to the admin dashboard, students to theirs. Waits for the claim check. */
-export default function SignedInRedirect({ adminChecked, isAdmin }) {
+/** Everyone lands on the new homepage; verified admins can open Content Manager separately. */
+export default function SignedInRedirect({ adminChecked }) {
   if (!adminChecked) return <div style={loadingStyle}>ARYA PATHSHALA</div>;
-  return <Navigate to={isAdmin ? "/admin/content" : "/my-courses"} replace />;
+  return <Navigate to="/" replace />;
 }

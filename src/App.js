@@ -43,7 +43,6 @@ import { ThemeProvider } from "./theme/ThemeContext";
 import ThemePicker from "./theme/ThemePicker";
 import GalaxyBackground from "./components/Galaxy/GalaxyBackground";
 import FloatingSymbols from "./components/Galaxy/FloatingSymbols";
-import DashboardAdmin from "./components/DashboardAdmin/DashboardAdmin";
 import Testimonials from "./components/Testimonials/Testimonials";
 import Login from "./components/Login/Login";
 import Register from "./components/Register/Register";
@@ -72,7 +71,7 @@ const LEARN_PREFIXES = [
   "/practice", "/tests", "/progress", "/course/", "/hub", "/admin",
 ];
 function isOwnLayoutPath(pathname) {
-  if (pathname === "/dashboardadmin" || pathname === "/tutor") return true;
+  if (pathname === "/tutor") return true;
   return LEARN_PREFIXES.some((prefix) => pathname === prefix.replace(/\/$/, "") || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`));
 }
 
@@ -150,7 +149,7 @@ function AppContent() {
 
   return (
     <>
-      {showHeader && <Header user={user} />}
+      {showHeader && <Header user={user} isAdmin={adminChecked && isAdmin} />}
       {/* A screen that fails (render error, lazy chunk that will not load, throwing cleanup) shows a message instead of a blank page, and the next navigation resets it. */}
       <ErrorBoundary resetKey={location.pathname}>
       <Routes>
@@ -192,20 +191,8 @@ function AppContent() {
           <Route path="watch-progress" element={<AdminWatchProgress />} />
           <Route path=":section" element={<AdminManager />} />
         </Route>
-        <Route
-          path="/dashboardadmin"
-          element={
-            firebaseConfigError ? (
-              <ConfigNotice page="The admin dashboard" />
-            ) : user && !adminChecked ? (
-              <div style={loadingStyle}>ARYA PATHSHALA</div>
-            ) : user && isAdmin ? (
-              <DashboardAdmin />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+        {/* Old dashboard links now land on the modern public homepage. Admin content retains its own role gate. */}
+        <Route path="/dashboardadmin" element={<Navigate to="/" replace />} />
         <Route
           path="/tutor"
           element={
@@ -213,7 +200,7 @@ function AppContent() {
               <ConfigNotice page="The AI Tutor" />
             ) : user ? (
               <Suspense fallback={<div style={loadingStyle}>ARYA PATHSHALA</div>}>
-                <Tutor user={user} isAdmin={isAdmin} />
+                <Tutor user={user} />
               </Suspense>
             ) : (
               <Navigate to="/login" replace />
@@ -224,8 +211,8 @@ function AppContent() {
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/features" element={<Features />} />
-        <Route path="/login" element={user ? <SignedInRedirect adminChecked={adminChecked} isAdmin={isAdmin} /> : <Login />} />
-        <Route path="/register" element={user ? <SignedInRedirect adminChecked={adminChecked} isAdmin={isAdmin} /> : <Register />} />
+        <Route path="/login" element={user ? <SignedInRedirect adminChecked={adminChecked} /> : <Login />} />
+        <Route path="/register" element={user ? <SignedInRedirect adminChecked={adminChecked} /> : <Register />} />
         {/* Legacy tools (face recognition, attendance, ...): protected per route, see src/legacyRoutes.jsx. */}
         {legacyRoutes({ user, adminChecked, isAdmin, configError: firebaseConfigError })}
         <Route path="/footer" element={<Footer />} />
