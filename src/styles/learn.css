@@ -100,6 +100,12 @@
 @media (min-width: 760px) { .ap-teachers-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- Listing ---------- */
+.ap-category-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 420px; margin-bottom: 22px; }
+.ap-category-tile { min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; min-height: 94px; padding: 10px 8px; border: 1.5px solid var(--ap-line); border-radius: 16px; background: var(--ap-surface); color: var(--ap-ink) !important; text-decoration: none; font-weight: 650; font-size: .95rem; text-align: center; transition: border-color .15s ease, background-color .15s ease; }
+.ap-category-tile__icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.ap-category-tile:hover { border-color: var(--ap-brand); }
+.ap-category-tile[aria-current='page'] { border: 2px solid var(--ap-brand); background: var(--ap-brand-soft); color: var(--ap-brand) !important; }
+.ap-category-tile:focus-visible { outline: 3px solid var(--ap-brand); outline-offset: 3px; }
 .ap-filters { display: grid; gap: 12px; margin-bottom: 16px; }
 .ap-search { position: relative; display: block; max-width: 420px; }
 .ap-search svg { position: absolute; left: 12px; top: 13px; color: var(--ap-muted); }
@@ -324,3 +330,53 @@
 @media (max-width: 600px) { .ap-continue__thumb { display: none; } }
 .ap-continue__head { display: flex; align-items: center; gap: 16px; }
 .ap-hero { overflow-x: clip; }
+
+.ap-home-category-section { padding-block: 22px 0; }
+.ap-home-category-section .ap-category-switcher { margin-bottom: 0; }
+.ap-category-tile { cursor: pointer; font-family: inherit; }
+.ap-category-tile[aria-pressed='true'] { border: 2px solid var(--ap-brand); background: var(--ap-brand-soft); color: var(--ap-brand) !important; }
+.ap-home-batch-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 22px 0 16px; }
+.ap-home-batch-heading h2 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); }
+.ap-home-batches { margin-top: 16px; }
+.ap-home-batch-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.ap-home-batch-cover { width: 100%; height: 140px; object-fit: cover; display: block; }
+.ap-home-batch-placeholder { display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--ap-brand); background: var(--ap-brand-soft); font-weight: 700; }
+.ap-home-batch-body { display: grid; align-content: start; gap: 10px; padding: 18px; flex: 1; }
+.ap-home-batch-body h3 { font-size: 1.12rem; margin: 0; }
+.ap-home-batch-body .ap-btn { align-self: end; justify-self: stretch; }
+.ap-home-batch-meta { display: flex; gap: 12px; flex-wrap: wrap; color: var(--ap-muted); font-size: .85rem; }
+.ap-home-batch-meta span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Small horizontally scrollable batch cards, on both desktop and touch devices. */
+.ap-home-batches { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; padding: 3px 2px 12px; align-items: stretch; -webkit-overflow-scrolling: touch; }
+.ap-home-batches .ap-home-batch-card { flex: 0 0 min(76vw, 252px); min-width: 0; scroll-snap-align: start; }
+.ap-home-batch-arrows { display: flex; justify-content: flex-end; gap: 6px; margin: -6px 0 10px; }
+.ap-home-batch-arrows .ap-iconbtn { width: 36px; height: 36px; border-radius: 50%; }
+.ap-home-batches .ap-home-batch-cover { height: 100px; }
+.ap-home-batches .ap-home-batch-body { gap: 7px; padding: 12px; }
+.ap-home-batches .ap-home-batch-body h3 { font-size: 1.02rem; line-height: 1.25; }
+.ap-home-batches .ap-home-batch-body p { font-size: .85rem; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ap-home-teachers { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-inline: contain; scrollbar-width: thin; padding: 4px 2px 12px; }
+.ap-home-teachers .ap-teachercard { flex: 0 0 min(76vw, 252px); min-width: 0; scroll-snap-align: start; padding: 14px 12px; gap: 7px; }
+.ap-home-teachers .ap-teachercard h3 { font-size: 1.05rem; }
+.ap-home-teachers .ap-teachercard p { font-size: .84rem; }
+.ap-home-teachers .ap-teachercard .ap-row { gap: 6px; }
+.ap-home-teachers .ap-teachercard .ap-btn { font-size: .8rem; padding-inline: 9px; }
+.ap-batch-type-filter { position: relative; z-index: 5; }
+.ap-batch-type-popover { position: absolute; right: 0; top: calc(100% + 6px); min-width: 205px; background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: 12px; padding: 12px; box-shadow: var(--ap-shadow-lift); display: grid; gap: 12px; }
+.ap-batch-type-popover label { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; color: var(--ap-ink); }
+.ap-batch-type-popover input { width: 18px; height: 18px; accent-color: var(--ap-brand); }
+.ap-batch-type-popover .ap-row { justify-content: space-between; }
+
+/* Compact landscape homepage hero: brand and copy left, photograph right. */
+.ap-home .ap-hero__grid { padding-block: 28px; gap: clamp(14px, 3vw, 32px); }
+.ap-home .ap-hero__text { gap: 10px; min-width: 0; }
+.ap-home .ap-hero__eyebrow { color: var(--ap-brand); font-size: clamp(.78rem, 1.6vw, 1rem); font-weight: 750; letter-spacing: .02em; }
+.ap-home .ap-hero__text h1 { font-size: clamp(1.65rem, 3.4vw, 2.7rem); line-height: 1.12; }
+.ap-home .ap-hero__text p { font-size: clamp(.88rem, 1.6vw, 1rem); line-height: 1.5; }
+.ap-home .ap-hero__photo { min-width: 0; }
+.ap-home .ap-hero__photo img { border-radius: 18px; }
+@media (min-width: 540px) { .ap-home .ap-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 30px; } }
+@media (min-width: 540px) and (max-width: 780px) { .ap-home .ap-hero__text .ap-row { gap: 6px; } .ap-home .ap-hero__text .ap-btn { font-size: .8rem; padding-inline: 10px; min-height: 38px; } }
+.ap-neet-grade-selector { display: flex; gap: 9px; align-items: center; margin-top: 13px; }
+.ap-neet-grade-selector .ap-chip { min-width: 100px; justify-content: center; }

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { auth } from '../components/Login/firebase';
 import { createEngagementClient } from '../engagement/faceTracker/engagementClient';
 import ReportView from '../engagement/faceTracker/ReportView';
+import { createProgressClient } from '../engagement/progressClient';
 
 // The student's own post-lecture presence/attention estimates. Only their own sessions are ever returned by the server.
 const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
-export default function AttentionReports({ makeClient = createEngagementClient }) {
+export default function AttentionReports({ makeClient = createEngagementClient, makeProgressClient = createProgressClient }) {
   const [state, setState] = useState({ loading: true });
+  const [watchItems, setWatchItems] = useState([]);
   const [erase, setErase] = useState({ confirming: false, busy: false, result: null });
 
   async function deleteData() {
@@ -29,6 +31,14 @@ export default function AttentionReports({ makeClient = createEngagementClient }
     });
     return () => { alive = false; };
   }, [makeClient]);
+
+  useEffect(() => {
+    let alive = true;
+    makeProgressClient({ getToken }).myProgress().then((r) => {
+      if (alive && r.ok && Array.isArray(r.body.items)) setWatchItems(r.body.items);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [makeProgressClient]);
 
   return (
     <main className="ap-stack" style={{ gap: 16, padding: 16 }}>
@@ -52,7 +62,7 @@ export default function AttentionReports({ makeClient = createEngagementClient }
         {erase.result === 'pending' && <p role="status">Deleting your camera-tracking data has started but is not finished yet. Nothing is shown to anyone in the meantime, and it will be retried.</p>}
         {erase.result === 'failed' && <p role="alert">Could not delete right now. Nothing has been reported as deleted. Please try again.</p>}
       </section>
-      {(state.reports || []).map((r) => <ReportView key={r.id} report={r} heading={r.lectureTitle || 'Lecture'} showLimitations={false} />)}
+      {(state.reports || []).map((r) => <ReportView key={r.id} report={r} heading={r.lectureTitle || 'Lecture'} showLimitations={false} watchProgress={watchItems.find((item) => item.lectureId === r.lectureId)} />)}
     </main>
   );
 }

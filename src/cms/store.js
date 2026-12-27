@@ -116,3 +116,10 @@ export async function saveCourseClassification(course, { free, monitoring }, use
     await setDoc(ref, { title: course.title, description: '', order: course.order || 0, status: 'published', ...values, createdBy: user.uid, createdAt: serverTimestamp() });
   }
 }
+
+/** Read only the published batch metadata and course classification, not lectures or student progress. */
+export async function loadPublishedBatchCatalog() {
+  if (!db) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
+  const [courses, batches] = await withTimeout(Promise.all(['courses', 'batches'].map(name => getDocs(query(collection(db, name), where('status', '==', 'published'))))));
+  return { courses: rows(courses), batches: rows(batches) };
+}

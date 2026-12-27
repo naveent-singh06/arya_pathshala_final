@@ -17,7 +17,7 @@ export const CATEGORIES = [
   {
     id: 'neet',
     title: 'NEET',
-    description: 'Biology, Physics and Chemistry for NEET aspirants, taught chapter by chapter with practice.',
+    description: 'Biology for NEET aspirants, taught chapter by chapter with practice.',
     audience: 'For NEET aspirants',
     accent: 'chemistry',
   },

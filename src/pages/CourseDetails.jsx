@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Clock, Languages, Play, CheckCircle2 } from 'lucide-react';
 import { getCourse, courseTeachers, courseLectures, lecturePath, courseLecturesPath } from '../data/courses';
 import { getCategory } from '../data/categories';
+import { courseLearningPath } from '../cms/catalogTracks';
 import { quizSetForChapter } from '../data/practice';
 import { courseProgress } from '../data/learnerState';
 import { useLearn } from '../components/learn/LearnContext';
@@ -56,7 +57,7 @@ export default function CourseDetails() {
             <li><Languages size={16} aria-hidden="true" /> {course.language}</li>
             <li><Play size={16} aria-hidden="true" /> {lectures.length} lectures</li>
           </ul>
-          <Link className="ap-btn ap-btn--primary" to={`/hub/${course.categoryId}`}>Open the Study Hub for {category.title}</Link>
+          <Link className="ap-btn ap-btn--primary" to={courseLearningPath(course)}>{course.categoryId === 'neet' ? 'Open this course' : 'Browse published batches'}</Link>
         </header>
 
         {enrolled && <ContinueCard course={course} state={state} />}

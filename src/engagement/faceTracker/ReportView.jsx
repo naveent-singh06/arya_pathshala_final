@@ -24,14 +24,15 @@ const END_TEXT = {
 };
 const when = (ms) => (ms ? new Date(ms).toLocaleString() : '-');
 
-export default function ReportView({ report, heading, showLimitations = true }) {
+export default function ReportView({ report, heading, showLimitations = true, watchProgress }) {
   if (!report) return null;
   return (
     <article className="ft-report" aria-label={heading || 'Approximate attention estimate report'}>
       {heading && <h3>{heading}</h3>}
-      <p className="ft-estimate" data-testid="ft-approximate"><strong>Approximate attention estimate.</strong> Estimates only. Looking at the screen does not prove learning or attention. These numbers are not a grade, a ranking, a discipline mark or verified attendance, and must not be used as one.</p>
-      {report.disclaimer && <p className="ap-muted">{report.disclaimer}</p>}
+      <details className="ft-estimate" data-testid="ft-approximate"><summary><strong>Approximate attention estimate.</strong> About these estimates</summary><p>Looking at the screen does not prove learning or attention. These numbers are not a grade, a ranking, a discipline mark or verified attendance, and must not be used as one.</p><p>Orientation is not verified eye contact or distraction. Unknown readings stay separate.</p>{report.disclaimer && !report.disclaimer.startsWith("SIMULATED DATA ONLY") && <p>{report.disclaimer}</p>}</details>
+      {report.disclaimer?.startsWith("SIMULATED DATA ONLY") && <p className="ap-muted"><strong>SIMULATED DATA ONLY</strong></p>}
       {END_TEXT[report.endReason] && <p className="ap-muted" data-testid="ft-end-reason">{END_TEXT[report.endReason]}</p>}
+      <div className="ap-row ap-row--wrap" aria-label="Lecture playback and camera coverage">{watchProgress && <span className="ap-badge"><strong>{Number.isFinite(watchProgress.percent) ? watchProgress.percent + "% watched" : "Watch percentage unavailable"}</strong> · {fmt(watchProgress.watchedSeconds)}</span>}{Number.isFinite(report.estimableSharePercent) && <span className="ap-badge"><strong>{report.estimableSharePercent}%</strong> estimable coverage</span>}</div>
       <dl className="ft-status">
         {report.startedAtMs ? <div className="ft-row"><dt>Started</dt><dd>{when(report.startedAtMs)}</dd></div> : null}
         {report.lectureDurationSec !== undefined && <div className="ft-row"><dt>Lecture length</dt><dd>{fmt(report.lectureDurationSec)}</dd></div>}

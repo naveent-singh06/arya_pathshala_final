@@ -1,13 +1,14 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, Clock } from 'lucide-react';
-import { CourseEntryPoints } from './MyLearning';
+import { CourseEntryPoints, MyBatches } from './MyLearning';
 import { PageHead, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
 
 /** Step 1: All Courses. */
 export default function HubHome() {
-  const { data, progress, user, isAdmin } = useHub();
+  const hub = useHub();
+  const { data, progress, user, isAdmin, localPreview } = hub;
   const topics = data.topics;
   const byId = useMemo(() => Object.fromEntries(topics.map((t) => [t.id, t])), [topics]);
   const last = useMemo(() => {
@@ -29,8 +30,8 @@ export default function HubHome() {
         </section>
       )}
       {!anyBatch && <EmptyState title="Nothing is published yet">Pick your class below. Lectures, notes and practice appear in each course as soon as your teachers publish them.</EmptyState>}
-      <CourseEntryPoints data={data} isAdmin={isAdmin} />
-      {user && saved.length > 0 && (
+      {localPreview ? <MyBatches hub={hub} /> : <CourseEntryPoints data={data} isAdmin={isAdmin} />}
+      {(user || localPreview) && saved.length > 0 && (
         <section className="ap-card ap-panel" aria-label="Saved topics">
           <h2><Bookmark size={18} aria-hidden="true" /> Saved topics</h2>
           <ul className="ap-bullets">{saved.map((t) => <li key={t.id}><Link to={`/hub/topic/${t.id}`}>{t.title}</Link></li>)}</ul>

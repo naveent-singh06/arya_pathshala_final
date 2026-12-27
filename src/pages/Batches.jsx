@@ -8,7 +8,7 @@ import '../styles/hub.css';
 
 /** Batches: every published batch for Class 9, Class 10 and NEET. */
 export default function Batches() {
-  const { data, enrolled, enroll, user, isAdmin } = useHub();
+  const { data, enrolled, enroll, user, isAdmin, localPreview } = useHub();
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
       <PageHead title="Batches" description="Full-year batches for each class and exam. Open one to see its subjects, chapters and topics."><AdminShortcut isAdmin={isAdmin} /></PageHead>
@@ -30,7 +30,7 @@ export default function Batches() {
                     </div>
                     <div className="ap-rowcard__actions">
                       <Link className="ap-btn ap-btn--primary ap-btn--sm" to={`/hub/${c.id}/${b.id}`}>{enrolled.includes(b.id) ? 'Open batch' : 'View batch'}<span className="ap-sr-only">: {b.name}</span></Link>
-                      {enrolled.includes(b.id) ? <span className="ap-badge ap-badge--ok">Enrolled</span> : user && enroll ? (
+                      {enrolled.includes(b.id) ? <span className="ap-badge ap-badge--ok">Enrolled</span> : (user || localPreview) && enroll ? (
                         <button type="button" className="ap-btn ap-btn--accent ap-btn--sm" onClick={() => enroll(b.id, c.id).catch(() => {})}>Enroll</button>
                       ) : <Link className="ap-btn ap-btn--ghost ap-btn--sm" to="/login">Log in to enroll</Link>}
                     </div>

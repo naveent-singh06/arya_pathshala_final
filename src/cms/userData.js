@@ -30,7 +30,10 @@ export function useHubProgress(uid) {
       setCompleted: (topicId, completed) => write(topicId, { completed }),
       setBookmarked: (topicId, bookmarked) => write(topicId, { bookmarked }),
       visit: (topicId, topicTitle) => write(topicId, { lastVisited: true, title: String(topicTitle || '').slice(0, 200) }),
-      recordAttempt: (topicId, score, total, set = 'practice') => write(topicId, set === 'dpp' ? { dppAttempts: increment(1), dppLastScore: score, dppLastTotal: total } : { attempts: increment(1), lastScore: score, lastTotal: total }),
+      recordAttempt: (topicId, score, total, set = 'practice') => {
+        const prefix = ['dpp', 'pyq', 'quiz'].includes(set) ? set : '';
+        return write(topicId, prefix ? { [`${prefix}Attempts`]: increment(1), [`${prefix}LastScore`]: score, [`${prefix}LastTotal`]: total } : { attempts: increment(1), lastScore: score, lastTotal: total });
+      },
     };
   }, [uid]);
   return { progress: map, error, actions: db && uid ? actions : null };

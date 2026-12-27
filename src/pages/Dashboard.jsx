@@ -1,164 +1,92 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, ClipboardList, Sparkles, ListChecks, CalendarDays, NotebookPen, UserCheck } from 'lucide-react';
+import { BookOpen, Layers, Sparkles, CheckCircle2, Clock } from 'lucide-react';
 import { useLearn } from '../components/learn/LearnContext';
-import { COURSES, getCourse, courseLectures, coursePath } from '../data/courses';
-import { TEACHERS, getTeacher } from '../data/teachers';
-import { TESTS } from '../data/practice';
-import { featuredCourse } from '../data/continueLearning';
-import { courseProgress } from '../data/learnerState';
-import { cameraFeatureEnabled } from '../engagement/faceTracker/cameraAdapter';
-import DashboardLearning from './hub/DashboardLearning';
+
+import { MyBatches } from './hub/MyLearning';
+import useHubData from './hub/useHubData';
 import LectureWatchProgress from './hub/LectureWatchProgress';
-import ContinueCard from '../components/learn/ContinueCard';
-import RecentActivity from '../components/learn/RecentActivity';
+import { formatDuration } from '../engagement/progressClient';
+import LocalProfileEditor from '../components/learn/LocalProfileEditor';
 import { LogoWatermark } from '../components/learn/BrandBackground';
-import { CATEGORIES } from '../data/categories';
-import { accentStyle, Avatar, ProgressBar, DemoNote, EmptyState } from '../components/learn/shared';
-
-const QUICK = [
-  { to: '/study-material', label: 'Notes & PDFs', icon: FileText },
-  { to: '/practice', label: 'DPP / Practice', icon: ClipboardList },
-  { to: '/tests', label: 'Tests & Quizzes', icon: ListChecks },
-  { to: '/tutor', label: 'AI Tutor', icon: Sparkles },
-];
-
-const TOOLS = [
-  { to: '/personalattendance', label: 'Personal attendance', icon: UserCheck },
-  { to: '/planner', label: 'Planner', icon: NotebookPen },
-  { to: '/schedule', label: 'Schedule', icon: CalendarDays },
-];
+import { DemoNote, EmptyState } from '../components/learn/shared';
+import { buildTree, batchSubjects, batchProgress } from '../cms/model';
+import '../styles/hub.css';
 
 export default function Dashboard() {
-  const { user, state } = useLearn();
-  const name = (user && (user.displayName || user.email)) || 'Student';
-  const enrolled = state.enrolled.map(getCourse).filter(Boolean);
-  const featured = featuredCourse(state);
-  const myTeacherIds = [...new Set(enrolled.flatMap((c) => c.subjects.map((s) => s.teacherId)))];
-  const myTeachers = (myTeacherIds.length ? myTeacherIds : TEACHERS.map((t) => t.id)).map(getTeacher).filter(Boolean);
-  const allLectures = enrolled.flatMap((c) => courseLectures(c));
-  const overall = courseProgress(state, allLectures.map((l) => l.id));
-  const pending = TESTS.filter((t) => !state.results[t.id]);
-  const upcoming = pending;
-
+  const { user } = useLearn();
+  const hub = useHubData();
+  const name = (user && (user.displayName || user.email)) || hub.value.profile?.name || 'Student';
+  const { data, enrolled, progress, localPreview } = hub.value;
+  const [failedPhoto, setFailedPhoto] = useState(null);
+  const photo = user && /^https:\/\//i.test(user.photoURL || '') ? user.photoURL : localPreview ? hub.value.profile?.photo || null : null;
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || 'S';
+  const joined = data.batches.filter((batch) => enrolled.includes(batch.id));
+  const ids = new Set(joined.flatMap((batch) => batchSubjects(data, batch).map((s) => s.id)));
+  const tree = buildTree(data).filter((subject) => ids.has(subject.id));
+  const total = batchProgress(tree, progress);
+  const topics = tree.flatMap((subject) => subject.chapters.flatMap((chapter) => chapter.topics));
+  const bookmarked = topics.filter((topic) => progress[topic.id]?.bookmarked);
   return (
     <div className="ap-stack" style={{ gap: 22 }}>
       <LogoWatermark as="section" className="ap-card ap-welcome">
-        <h1>Welcome Back, {name}!</h1>
-        <p className="ap-tagline">Your Dreams, Our Guidance.</p>
-        <p>{enrolled.length ? 'Small steps every day add up. Pick up where you left off.' : 'Every great result starts with one lecture. Enroll in a course to begin.'}</p>
+        <div className="ap-row" aria-label="My student profile" style={{ gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div aria-label="Profile photo" style={{ width: 68, height: 68, display: 'grid', placeItems: 'center', overflow: 'hidden', borderRadius: '50%', background: 'var(--ap-border, #ddd)', fontSize: 24, fontWeight: 700 }}>
+            {photo && photo !== failedPhoto ? <img src={photo} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={() => setFailedPhoto(photo)} /> : initials}
+          </div>
+          <div><h1>Welcome Back, {name}!</h1><p className="ap-muted">{localPreview ? 'Student profile · local preview, not an account' : 'My student profile'}</p></div>
+        </div>
+        <p className="ap-tagline">Dreams Find Wings Here</p>
+        <p>Pick up where you left off, explore your batches and learn at your own pace.</p>
       </LogoWatermark>
-      <DemoNote>Courses, lectures and quizzes here are sample content. Your progress is saved in this browser only, not on a server.</DemoNote>
-
-      <div className="ap-stats">
-        <div className="ap-card ap-stat"><strong>{enrolled.length}</strong><span>My courses</span></div>
-        <div className="ap-card ap-stat"><strong>{overall.percent}%</strong><span>Learning progress</span></div>
-        <div className="ap-card ap-stat"><strong>{overall.done}</strong><span>Completed lectures</span></div>
-        <div className="ap-card ap-stat"><strong>{upcoming.length}</strong><span>Upcoming tests (quizzes to take)</span></div>
-      </div>
-
-      <DashboardLearning />
-
-      <LectureWatchProgress />
-
-      {cameraFeatureEnabled() && (
-        <p><Link to="/attention-reports">My lecture attention estimates</Link> <span className="ap-muted">(camera-tracked lectures only; approximate estimates, not grades, rankings or attendance, and looking at the screen does not prove learning)</span></p>
-      )}
-
-      {featured ? (
-        <ContinueCard course={featured} state={state} />
-      ) : (
-        <EmptyState title="No course started yet" action={<Link className="ap-btn ap-btn--primary" to="/courses">Browse courses</Link>}>
-          Choose a course for Class 9, Class 10 or NEET and enroll for free.
-        </EmptyState>
-      )}
-
-      <section aria-labelledby="dash-explore">
-        <h2 id="dash-explore" style={{ fontSize: '1.3rem', marginBottom: 12 }}>Explore courses</h2>
-        <div className="ap-explore">
-          {CATEGORIES.map((c) => (
-            <Link key={c.id} to={`/courses/${c.id}`} className="ap-card" style={accentStyle(c.accent)}>
-              <strong>{c.title}</strong>
-              <span>{c.audience}</span>
-            </Link>
-          ))}
+      {localPreview && <LocalProfileEditor profile={hub.value.profile || {}} save={hub.value.savePreviewProfile} />}
+      {localPreview && <DemoNote>Local preview only. Progress is stored in this browser, not in a student account.</DemoNote>}
+      {hub.status === 'ready' && <>
+        <section className="ap-stats" aria-label="Your learning overview">
+          <div className="ap-card ap-stat"><Layers size={22} aria-hidden="true" /><strong>{joined.length}</strong><span>My batches</span></div>
+          <div className="ap-card ap-stat"><CheckCircle2 size={22} aria-hidden="true" /><strong>{total.done}/{total.total}</strong><span>Topics completed</span></div>
+          <div className="ap-card ap-stat"><BookOpen size={22} aria-hidden="true" /><strong>{total.percent}%</strong><span>Topic progress</span></div>
+          <div className="ap-card ap-stat"><Clock size={22} aria-hidden="true" /><strong>{bookmarked.length}</strong><span>Saved topics</span></div>
+        </section>
+        <section className="ap-stack" aria-label="My courses and batches">
+          <h2>My batches &amp; learning</h2>
+          <MyBatches hub={hub.value} />
+        </section>
+        {bookmarked.length > 0 && <section className="ap-card ap-panel"><h2>Saved topics</h2><ul className="ap-bullets">{bookmarked.map((topic) => <li key={topic.id}><Link to={`/hub/topic/${topic.id}`}>{topic.title}</Link></li>)}</ul></section>}
+      </>}
+      {hub.status === 'loading' && <p role="status">Loading your batches.</p>}
+      {hub.status === 'unconfigured' && <EmptyState title="The learning database is not connected">Your real courses and progress will appear when Firebase is configured.</EmptyState>}
+      {hub.status === 'error' && <EmptyState title="Could not load your courses" action={<button className="ap-btn ap-btn--primary" onClick={hub.reload}>Try again</button>}>{hub.error}</EmptyState>}
+      {localPreview ? <section className="ap-card ap-panel" aria-label="Local lecture watch progress">
+        <h2>My lectures</h2>
+        <p><strong>{Object.values(hub.value.lectureProgress || {}).filter(i => i.watchedSeconds > 0).length}</strong> lectures watched · {formatDuration(Object.values(hub.value.lectureProgress || {}).reduce((n,i) => n+i.watchedSeconds,0))} unique video time</p>
+        {Object.values(hub.value.lectureProgress || {}).map(i => <div key={i.lectureId} className="ap-row ap-row--wrap"><Link to={`/hub/topic/${i.topicId}?tab=lecture`}>{i.lectureTitle}</Link><span>{i.percent}% watched</span></div>)}
+        <p className="ap-muted">Local browser progress only; not a student account or camera report.</p>
+      </section> : <LectureWatchProgress />}
+      <section className="ap-card ap-panel" aria-label="My learning reports">
+        <h2>My learning reports</h2>
+        <div className="ap-row ap-row--wrap">
+          <Link className="ap-btn ap-btn--primary" to="/progress">My progress</Link>
+          {user && <Link className="ap-btn ap-btn--ghost" to="/attention-reports">My lecture attention estimates</Link>}
+          {localPreview && <Link className="ap-btn ap-btn--ghost" to="/hub/topic/preview-neet-topic-wise-biology-chapter-2-cell-topic-3?batch=preview-neet-topic-wise&grade=11&tab=lecture">View Face Tracker demo</Link>}
+        </div>
+        {!user && <p className="ap-muted">Log in to see your account's saved lecture reports.</p>}
+      </section>
+      <section className="ap-card ap-panel"><h2>Study tools</h2>
+        <p className="ap-muted">Your lecture, notes, DPP, PYQ and practice are organized inside each topic. Open a batch to access your real published resources.</p>
+        <div className="ap-quicklinks">
+          <Link className="ap-card ap-quicklink" to="/batches"><Layers size={22} aria-hidden="true" /> Explore batches</Link>
+          <Link className="ap-card ap-quicklink" to="/hub"><BookOpen size={22} aria-hidden="true" /> All learning</Link>
+          <Link className="ap-card ap-quicklink" to="/tutor"><Sparkles size={22} aria-hidden="true" /> AI Tutor</Link>
         </div>
       </section>
-
-      <section aria-labelledby="dash-resources">
-        <h2 id="dash-resources" style={{ fontSize: '1.3rem', marginBottom: 12 }}>Study resources</h2>
-        <div className="ap-quicklinks">
-          {QUICK.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="ap-card ap-quicklink"><Icon size={24} aria-hidden="true" />{label}</Link>
-          ))}
-        </div>
-      </section>
-
-      <div className="ap-two">
-        <section className="ap-card ap-panel" aria-labelledby="dash-courses">
-          <h2 id="dash-courses">Enrolled courses</h2>
-          {enrolled.length ? (
-            <ul className="ap-stack">
-              {enrolled.map((c) => {
-                const p = courseProgress(state, courseLectures(c).map((l) => l.id));
-                return (
-                  <li key={c.id} className="ap-stack" style={{ gap: 6 }}>
-                    <Link to={coursePath(c.id)}><strong>{c.title}</strong></Link>
-                    <ProgressBar percent={p.percent} label={`${c.title} progress`} />
-                    <span className="ap-muted">{p.done} of {p.total} lectures</span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="ap-muted">You have not enrolled in any course. <Link to="/courses">Browse courses</Link> ({COURSES.length} sample courses).</p>
-          )}
-        </section>
-
-        <section className="ap-card ap-panel" aria-labelledby="dash-teachers">
-          <h2 id="dash-teachers">My teachers</h2>
-          <ul className="ap-stack">
-            {myTeachers.map((t) => (
-              <li key={t.id} className="ap-row">
-                <Avatar teacher={t} size={44} />
-                <div>
-                  <Link to={`/teachers/${t.id}`}><strong>{t.name}</strong></Link>
-                  <div className="ap-muted">{t.subject}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="ap-card ap-panel" aria-labelledby="dash-activity">
-          <h2 id="dash-activity">Recent activity</h2>
-          <RecentActivity items={state.activity} limit={6} />
-        </section>
-
-        <section className="ap-card ap-panel" aria-labelledby="dash-tests">
-          <h2 id="dash-tests">Upcoming tests</h2>
-          <p className="ap-muted">Scheduled tests are not available yet. These quizzes are ready to take now.</p>
-          {upcoming.length ? (
-            <ul className="ap-stack">
-              {upcoming.slice(0, 3).map((t) => (
-                <li key={t.id} className="ap-row ap-row--wrap" style={{ justifyContent: 'space-between' }}>
-                  <span>{t.title}</span>
-                  <Link className="ap-btn ap-btn--ghost ap-btn--sm" to={`/tests/${t.id}`}>Start<span className="ap-sr-only">: {t.title}</span></Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>You have attempted every quiz. <Link to="/progress">See your results</Link>.</p>
-          )}
-        </section>
-      </div>
-
-      <section className="ap-card ap-panel" aria-labelledby="dash-tools">
-        <h2 id="dash-tools">More tools</h2>
-        <div className="ap-quicklinks">
-          {TOOLS.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="ap-card ap-quicklink"><Icon size={22} aria-hidden="true" />{label}</Link>
-          ))}
+      <section className="ap-card ap-panel" aria-label="Additional student tools">
+        <h2>Additional student tools</h2>
+        <p className="ap-muted">These existing tools are separate from course and topic progress.</p>
+        <div className="ap-row ap-row--wrap">
+          <Link className="ap-btn ap-btn--ghost ap-btn--sm" to="/personalattendance">Personal attendance</Link>
+          <Link className="ap-btn ap-btn--ghost ap-btn--sm" to="/planner">Planner</Link>
+          <Link className="ap-btn ap-btn--ghost ap-btn--sm" to="/schedule">Schedule</Link>
         </div>
       </section>
     </div>

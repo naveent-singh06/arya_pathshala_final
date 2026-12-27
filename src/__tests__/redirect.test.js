@@ -8,8 +8,8 @@ const at = (props) => render(
   <MemoryRouter initialEntries={['/login']}>
     <Routes>
       <Route path="/login" element={<SignedInRedirect {...props} />} />
-      <Route path="/dashboardadmin" element={<p>ADMIN PAGE</p>} />
-      <Route path="/dashboard" element={<p>STUDENT PAGE</p>} />
+      <Route path="/admin/content" element={<p>ADMIN PAGE</p>} />
+      <Route path="/my-courses" element={<p>STUDENT PAGE</p>} />
     </Routes>
   </MemoryRouter>,
 );

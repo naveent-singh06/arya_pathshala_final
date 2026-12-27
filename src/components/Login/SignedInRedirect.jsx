@@ -6,5 +6,5 @@ const loadingStyle = { minHeight: "100vh", display: "grid", placeItems: "center"
 /** Where a signed-in person goes from /login: admins to the admin dashboard, students to theirs. Waits for the claim check. */
 export default function SignedInRedirect({ adminChecked, isAdmin }) {
   if (!adminChecked) return <div style={loadingStyle}>ARYA PATHSHALA</div>;
-  return <Navigate to={isAdmin ? "/dashboardadmin" : "/dashboard"} replace />;
+  return <Navigate to={isAdmin ? "/admin/content" : "/my-courses"} replace />;
 }

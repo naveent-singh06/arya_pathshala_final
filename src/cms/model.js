@@ -21,7 +21,7 @@ export const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || String(a.tit
 
 /** Filter to what students may see: a published item whose parents are all published as well. */
 export function visibleData(data) {
-  const subjects = (data.subjects || []).filter(isPublished);
+  const subjects = (data.subjects || []).filter((s) => isPublished(s) && (s.classId !== 'neet' || !/\b(physics|chemistry)\b/i.test(s.name || '')));
   const sIds = new Set(subjects.map((x) => x.id));
   const chapters = (data.chapters || []).filter((c) => isPublished(c) && sIds.has(c.subjectId));
   const cIds = new Set(chapters.map((x) => x.id));
@@ -116,8 +116,10 @@ export const batchProgress = (subjects, progress) => progressOf(subjects.flatMap
 
 /** Questions belong to the Practice tab unless the admin marked them as part of the DPP. */
 export const splitQuestions = (questions) => ({
-  practice: (questions || []).filter((q) => q.set !== 'dpp'),
+  practice: (questions || []).filter((q) => !['dpp', 'pyq', 'quiz'].includes(q.set)),
   dpp: (questions || []).filter((q) => q.set === 'dpp'),
+  pyq: (questions || []).filter((q) => q.set === 'pyq'),
+  quiz: (questions || []).filter((q) => q.set === 'quiz'),
 });
 
 /** The link a student opens for a resource: { href, internal }. Resources hold a Drive file, an https link or a quiz route. */

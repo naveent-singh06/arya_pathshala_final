@@ -96,3 +96,67 @@
 .ft-estimate { margin: 0; }
 @media (prefers-reduced-motion: no-preference) { .ft-camera-on::before { animation: ft-pulse 2s ease-in-out infinite; } }
 @keyframes ft-pulse { 50% { box-shadow: 0 0 0 6px rgba(213, 0, 0, .1); } }
+
+/* Compact study sheet: chapter accordion, aligned action columns, touch overflow. */
+.hub-sheet-scroll { overflow-x: auto; scrollbar-width: thin; padding: 0 10px 12px; }
+.hub-sheet { width: 100%; min-width: 1040px; border-collapse: separate; border-spacing: 0; text-align: left; font-size: .84rem; }
+.hub-sheet thead th { background: var(--ap-brand-soft); color: var(--ap-ink); font-weight: 700; padding: 10px 8px; white-space: nowrap; border-bottom: 1px solid var(--ap-line); }
+.hub-sheet tbody th, .hub-sheet tbody td { padding: 8px; border-bottom: 1px solid var(--ap-line); vertical-align: middle; }
+.hub-sheet tbody tr:nth-child(even) { background: var(--ap-inset); }
+.hub-sheet tbody th { min-width: 185px; max-width: 245px; font-weight: 600; }
+.hub-sheet td:first-child { text-align: center; }
+.hub-sheet-action { display: inline-flex; align-items: center; gap: 4px; color: var(--ap-brand) !important; text-decoration: none; white-space: nowrap; padding: 6px 5px; border-radius: 6px; }
+.hub-sheet-action:hover { background: var(--ap-brand-soft); text-decoration: underline; }
+.hub-sheet .hub-youtube { color: var(--ap-bad) !important; }
+.hub-sheet-ai { background: var(--ap-brand-soft); font-weight: 650; }
+
+/* High-recognition action icons and compact, readable action pills. */
+.hub-youtube-logo { display: inline-grid; place-items: center; flex-shrink: 0; color: #ff0033; }
+.hub-sheet .hub-youtube { color: var(--ap-ink) !important; background: var(--ap-bad-soft); padding-inline: 8px; }
+.hub-pending-dot { width: 6px; height: 6px; background: var(--ap-muted); border-radius: 50%; flex: 0 0 auto; }
+.hub-sheet-practice { background: var(--ap-physics-soft); color: var(--ap-physics) !important; }
+.hub-sheet-dpp { background: var(--ap-marigold-soft); color: var(--ap-marigold-text) !important; }
+.hub-sheet-notes { background: var(--ap-science-soft); color: var(--ap-science) !important; }
+.hub-sheet-personal { background: var(--ap-brand-soft); }
+.hub-sheet-ai { color: var(--ap-brand) !important; border: 1px solid var(--ap-brand); }
+.hub-sheet-action { padding-inline: 8px; font-weight: 600; line-height: 1.25; }
+.hub-sheet .hub-sheet-action svg { flex: 0 0 auto; }
+.hub-sheet { min-width: 820px; }
+.hub-sheet thead th:nth-child(n+5), .hub-sheet tbody td:nth-child(n+5) { text-align: center; }
+.hub-sheet-action { min-width: 36px; height: 34px; justify-content: center; padding: 6px; }
+.hub-sheet-action .hub-youtube-logo { margin-inline: 1px; }
+.hub-sheet thead th { background: var(--ap-surface); border-bottom: 2px solid var(--ap-brand); position: sticky; top: 0; }
+.hub-col-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 750; white-space: nowrap; }
+.hub-col-youtube { color: #ff0033; }
+.hub-col-practice { color: var(--ap-physics); }
+.hub-col-dpp { color: var(--ap-marigold-text); }
+.hub-col-notes { color: var(--ap-science); }
+.hub-col-ai { color: var(--ap-brand); }
+.hub-sheet .hub-level { display: inline-flex; border: 1px solid currentColor; border-radius: 999px; padding: 4px 9px; line-height: 1; font-size: .72rem; font-weight: 750; }
+.hub-sheet tbody tr:hover { background: var(--ap-brand-soft); }
+
+/* Local-only lecture and private camera hardware check. */
+.hub-demo-video-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,220px); gap:12px; align-items:start; width:100%; }
+.hub-demo-video-main { min-width:0; display:grid; gap:12px; }
+.hub-camera-side { display:grid; gap:10px; min-width:0; }
+.hub-camera-side h3 { font-size:.95rem; margin:0; }
+.hub-camera-circle { margin:0 auto; width:min(100%,144px); aspect-ratio:1; display:grid; place-items:center; background:rgba(100,116,139,.13); border:3px solid #94a3b8; border-radius:50%; overflow:hidden; text-align:center; font-size:.75rem; }
+.hub-camera-circle--active { border-color:#22a06b; }
+.hub-camera-circle video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+.hub-camera-signal { display:flex; align-items:center; gap:7px; font-size:.82rem; font-weight:600; }
+.hub-camera-signal > span { width:10px; height:10px; border-radius:50%; background:#d97706; flex:0 0 auto; }
+.hub-camera-signal--facing > span { background:#16a34a; }
+.hub-camera-signal--away > span { background:#dc2626; }
+@media(max-width:560px) { .hub-demo-video-row { grid-template-columns:minmax(0,1fr); } .hub-camera-side { grid-template-columns:minmax(0,1fr); } }
+/* Local development camera: no space reserved beside the lecture. */
+.hub-demo-video-row { grid-template-columns:minmax(0,1fr); }
+.hub-camera-floating { position:fixed; right:16px; bottom:16px; z-index:1500; width:min(232px,calc(100vw - 16px)); box-sizing:border-box; max-height:calc(100dvh - 16px); overflow:auto; gap:8px; box-shadow:0 8px 25px #0004; }
+.hub-camera-floating--closed { width:auto; padding:6px; }
+.hub-camera-floating--active { width:min(168px,calc(100vw - 16px)); padding:10px; }
+.hub-camera-floating--active .hub-camera-circle { width:min(100%,116px); }
+.hub-camera-floating--active p { margin:0; }
+.hub-camera-floating-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.hub-camera-move, .hub-camera-close { border:0; background:transparent; color:inherit; font-weight:bold; padding:4px; }
+.hub-camera-move { cursor:grab; touch-action:none; user-select:none; }
+.hub-camera-move:active { cursor:grabbing; }
+.hub-camera-close { cursor:pointer; font-size:1.3rem; }
