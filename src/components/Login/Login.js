@@ -5,8 +5,8 @@ import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 
 import { authErrorMessage } from "./authErrors";
 import styles from "./Login.module.css";
 
-// Signing in only authenticates with Firebase. Where the person lands (admin dashboard or student
-// dashboard) is decided afterwards by App.js from the verified `admin` claim, never from this page.
+// Signing in only authenticates with Firebase. App.js sends users to the modern homepage.
+// Privileged admin content is separately protected by the verified admin claim.
 const Login = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

@@ -48,7 +48,7 @@ function Dropdown({ label, children, active }) {
   );
 }
 
-const Header = ({ user }) => {
+const Header = ({ user, isAdmin = false }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
@@ -81,6 +81,7 @@ const Header = ({ user }) => {
       <NavLink to="/teachers" className="ap-nav__link">Teachers</NavLink>
       <NavLink to="/study-material" className="ap-nav__link">Study Material</NavLink>
       <NavLink to="/tutor" className="ap-nav__link">AI Tutor</NavLink>
+      {user && isAdmin === true && <NavLink to="/admin/content" className="ap-nav__link">Content Manager</NavLink>}
     </>
   );
 
@@ -121,6 +122,7 @@ const Header = ({ user }) => {
           <NavLink to="/teachers" className="ap-nav__link">Teachers</NavLink>
           <NavLink to="/study-material" className="ap-nav__link">Study Material</NavLink>
           <NavLink to="/tutor" className="ap-nav__link">AI Tutor</NavLink>
+          {user && isAdmin === true && <NavLink to="/admin/content" className="ap-nav__link">Content Manager</NavLink>}
           {user && (
             <button type="button" className="ap-nav__link ap-nav__btn" onClick={handleLogout}>Log out</button>
           )}
