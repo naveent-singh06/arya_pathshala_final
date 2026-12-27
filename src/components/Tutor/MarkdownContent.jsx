@@ -8,6 +8,8 @@ import "katex/dist/katex.min.css";
 import { normalizeMath } from "./chatText";
 import { copyToClipboard } from "./clipboard";
 import styles from "./Tutor.module.css";
+import { ConceptDiagram } from "./StudyExtras";
+import { parseTutorDiagram, isTrustedStudyUrl } from "./studyResources";
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
 const REHYPE_PLUGINS = [[rehypeKatex, { throwOnError: false, strict: false }]];
@@ -22,6 +24,8 @@ function textOf(node) {
 function CodeBlock({ children }) {
   const [copied, setCopied] = useState(false);
   const code = textOf(children).replace(/\n$/, "");
+  const isDiagram = React.isValidElement(children) && children.props.className === "language-arya-diagram";
+  const diagram = isDiagram ? parseTutorDiagram(code) : null;
 
   const handleCopy = async () => {
     if (await copyToClipboard(code)) {
@@ -29,6 +33,8 @@ function CodeBlock({ children }) {
       setTimeout(() => setCopied(false), 1500);
     }
   };
+
+  if (isDiagram) return diagram ? <ConceptDiagram diagram={diagram} /> : <p className={styles.studyHint}>Visual diagram unavailable. See the explanation above.</p>;
 
   return (
     <div className={styles.codeBlock}>
@@ -48,11 +54,10 @@ const COMPONENTS = {
       <table>{children}</table>
     </div>
   ),
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => isTrustedStudyUrl(href) ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{children}</a>
+  ) : <span>{children} (unverified link)</span>,
+  img: ({ alt }) => <span>{alt || "Unverified image"} (image not loaded)</span>,
 };
 
 /**

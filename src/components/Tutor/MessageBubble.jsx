@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import MarkdownContent from "./MarkdownContent";
+import StudyExtras from "./StudyExtras";
 import { copyToClipboard } from "./clipboard";
 import styles from "./Tutor.module.css";
 
-export default function MessageBubble({ message, streaming = false, canRegenerate = false, onRegenerate }) {
+export default function MessageBubble({ message, question = "", subject, streaming = false, canRegenerate = false, onRegenerate }) {
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
 
@@ -39,6 +40,7 @@ export default function MessageBubble({ message, streaming = false, canRegenerat
           </div>
         )}
         {streaming && message.content && <span className={styles.cursor} aria-hidden="true" />}
+        {!streaming && question && message.content && <StudyExtras question={question} subject={subject} />}
         {!streaming && (
           <div className={styles.actions}>
             <button type="button" className={styles.actionBtn} onClick={handleCopy} aria-label="Copy answer">

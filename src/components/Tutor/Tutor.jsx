@@ -122,7 +122,7 @@ export default function Tutor({ user }) {
               <section className={styles.welcome}>
                 <h1>Hi {user.displayName ? user.displayName.split(" ")[0] : "there"}, I'm Arya.</h1>
                 <p>
-                  Your AI Tutor for Class 9, Class 10 and NEET. Ask me anything in English, हिन्दी or Hinglish. I explain step by step, and I will tell you
+                  Your AI Tutor for Class 9, Class 10 and NEET. Ask me anything in English, हिन्दी or Hinglish. I explain step by step, with visual explanations, practical examples and curated resources. I will tell you
                   honestly when I'm not sure.
                 </p>
                 <div className={styles.suggestions}>
@@ -141,6 +141,8 @@ export default function Tutor({ user }) {
               <MessageBubble
                 key={m.id}
                 message={m}
+                question={m.role === "assistant" && index > 0 && messages[index - 1].role === "user" ? messages[index - 1].content : ""}
+                subject={settings.subject}
                 canRegenerate={!generating && index === messages.length - 1 && m.role === "assistant"}
                 onRegenerate={tutor.regenerate}
               />
