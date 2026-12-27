@@ -4,6 +4,7 @@ import { useAdmin } from './AdminContext';
 import { allClasses } from '../cms/model';
 import { visibleLinks } from '../cms/links';
 import { Notice } from './ui';
+import CatalogImport from './CatalogImport';
 
 const ROWS = [
   ['courses', 'Extra courses'], ['batches', 'Batches'], ['teachers', 'Teachers'], ['dpps', 'DPPs'],
@@ -27,6 +28,7 @@ export default function Overview() {
           <div key={k} className="ap-stat"><strong>{(data[k] || []).length}</strong><span>{label}</span><small className="ap-muted">{published(data[k] || [])} {k === 'socialLinks' ? 'active' : 'published'}</small></div>
         ))}
       </div>
+      <CatalogImport />
       <section className="ap-card ap-panel">
         <h2>Add a lecture with its notes in four steps</h2>
         <ol className="adm-steps">
