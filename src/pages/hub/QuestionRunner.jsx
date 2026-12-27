@@ -44,6 +44,7 @@ export default function QuestionRunner({ questions, onFinish, attempts, last, id
     <div className="ap-stack" style={{ gap: 12 }}>
       {attempts > 0 && <p className="ap-muted">Attempts: {attempts}{last ? ` · Last score ${last.score}/${last.total}` : ''}</p>}
       <p className="ap-muted" aria-live="polite">Question {Math.min(i, pool.length - 1) + 1} of {pool.length} · {answered} answered</p>
+      {q.set === 'pyq' && <p className="ap-muted">NEET previous-year question {q.year || ''}{q.source ? ` · ${q.source}` : ''}</p>}
       <fieldset className="ap-card ap-question">
         <legend><span className="ap-question__n">{i + 1}</span> {q.question}</legend>
         <div className="ap-options">

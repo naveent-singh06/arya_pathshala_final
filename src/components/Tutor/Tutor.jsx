@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Menu, Trash2 } from "lucide-react";
 import useTutor from "./useTutor";
 import ChatSidebar from "./ChatSidebar";
@@ -25,6 +25,11 @@ function SettingSelect({ label, value, options, onChange }) {
 
 export default function Tutor({ user, isAdmin = false }) {
   const navigate = useNavigate();
+  const [topicParams] = useSearchParams();
+  const topic = (topicParams.get('topic') || '').slice(0, 200);
+  const subjectContext = (topicParams.get('subject') || '').slice(0, 120);
+  const levelContext = (topicParams.get('level') || '').slice(0, 50);
+  const initialQuestion = topic ? 'Please explain ' + topic + (subjectContext ? ' in ' + subjectContext : '') + (levelContext ? ' for ' + levelContext : '') + ' step by step, with a simple example.' : '';
   const tutor = useTutor(user);
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const scrollRef = useRef(null);
@@ -172,7 +177,7 @@ export default function Tutor({ user, isAdmin = false }) {
           </div>
         </div>
 
-        <Composer onSend={handleSend} onStop={tutor.stop} generating={generating} focusKey={activeChatId || "new"} />
+        <Composer initialValue={initialQuestion} onSend={handleSend} onStop={tutor.stop} generating={generating} focusKey={activeChatId || "new"} />
       </main>
     </div>
   );

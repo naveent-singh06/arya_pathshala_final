@@ -12,6 +12,9 @@ import TrackedPlayer, { PlainPlayer } from '../../engagement/TrackedPlayer';
 import { monitoringForLecture } from '../../engagement/monitoring';
 import FaceTrackerPanel from '../../engagement/faceTracker/FaceTrackerPanel';
 import DemoNotice from '../../engagement/faceTracker/DemoNotice';
+import LocalTrackerDemo from '../../engagement/faceTracker/LocalTrackerDemo';
+import LocalCameraCheck from '../../engagement/faceTracker/LocalCameraCheck';
+import LocalPreviewPlayer from '../../engagement/LocalPreviewPlayer';
 import { cameraFeatureEnabled } from '../../engagement/faceTracker/cameraAdapter';
 import { createPlaybackBus } from '../../engagement/playbackBus';
 import { auth } from '../../components/Login/firebase';
@@ -23,12 +26,14 @@ const TABS = [
   { id: 'notes', label: 'Notes, revision & quiz' },
   { id: 'dpp', label: 'DPP' },
   { id: 'practice', label: 'Practice' },
+  { id: 'pyq', label: 'PYQ' },
+  { id: 'quiz', label: 'Topic quiz' },
   { id: 'mine', label: 'My notes' },
 ];
 
 const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
-function Lectures({ lectures, data, enrolled, signedIn }) {
+function Lectures({ lectures, data, enrolled, signedIn, localPreview }) {
   const [i, setI] = useState(0);
   const bus = useMemo(() => createPlaybackBus(), [lectures.length ? lectures[Math.min(i, lectures.length - 1)].id : '']); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lectures.length) return <EmptyState title="Lecture coming soon">The video for this topic has not been published yet.</EmptyState>;
@@ -39,7 +44,7 @@ function Lectures({ lectures, data, enrolled, signedIn }) {
     <div className="ap-stack" style={{ gap: 12 }}>
       {tracked
         ? <TrackedPlayer key={l.id} lecture={l} getToken={getToken} onPlayback={bus.emit} />
-        : <PlainPlayer lecture={l} />}
+        : localPreview ? <div className="hub-demo-video-row"><div className="hub-demo-video-main"><LocalPreviewPlayer key={l.id} lecture={l} /></div>{l.youtubeVideoId === "Hh_hNQIMCp0" && <LocalCameraCheck />}</div> : <PlainPlayer lecture={l} />}
       {signedIn && <DemoNotice key={`demo-${l.id}`} lecture={l} getToken={getToken} />}
       {tracked && <p className="ap-muted">Your watch time for this lecture is saved to your account. {cameraFeatureEnabled() ? 'The camera is used only if you choose to start camera tracking below.' : 'No camera is used.'}</p>}
       {tracked && <FaceTrackerPanel key={l.id} lecture={l} getToken={getToken} playbackBus={bus} />}
@@ -166,17 +171,41 @@ function MyNotes({ user, topicId }) {
   );
 }
 
+function PyqSection({ questions, progress, onAttempt }) {
+  const [year, setYear] = useState('');
+  const years = [...new Set(questions.map((q) => q.year).filter(Number.isInteger))].sort((a,b) => b-a);
+  const pool = year ? questions.filter((q) => q.year === Number(year)) : questions;
+  if (!questions.length) return <EmptyState title="PYQ Series coming soon">Verified previous-year questions for this topic have not yet been published. No sample question is presented as a real PYQ.</EmptyState>;
+  return <div className="ap-stack"><label>Exam year <select className="ap-input" value={year} onChange={(e) => setYear(e.target.value)}><option value="">All years</option>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
+    <Practice key={year} set="pyq" questions={pool} attempts={progress.pyqAttempts || 0} last={progress.pyqLastScore !== undefined ? { score: progress.pyqLastScore, total: progress.pyqLastTotal } : null} onAttempt={onAttempt} />
+  </div>;
+}
+
+function LocalNotes({ initial, onSave }) {
+  const [value, setValue] = useState(initial);
+  const [message, setMessage] = useState('');
+  return <div className="ap-stack">
+    <p className="ap-muted">Local preview only. These notes stay in this browser.</p>
+    <label htmlFor="local-preview-notes">Practice personal notes</label>
+    <textarea id="local-preview-notes" className="ap-input" rows={8} maxLength={8000} value={value} onChange={(e) => { setValue(e.target.value); setMessage(''); }} />
+    <button className="ap-btn ap-btn--primary" onClick={async () => { try { await onSave(value); setMessage('Saved locally.'); } catch (e) { setMessage('Could not save locally.'); } }}>Save local notes</button>
+    {message && <p role="status">{message}</p>}
+  </div>;
+}
+
 export default function HubTopic() {
   const { topicId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data, user, progress, progressActions, enrolled } = useHub();
+  const { data, user, progress, progressActions, enrolled, localPreview, notes, savePreviewNote } = useHub();
   const topic = data.topics.find((t) => t.id === topicId);
   const tree = useMemo(() => (topic ? buildTree(data, topic.classId) : []), [data, topic]);
   const subject = tree.find((s) => s.id === (topic && topic.subjectId));
-  const flat = useMemo(() => flatTopics(subject), [subject]);
+  const topicGrade = subject?.chapters.find(ch => ch.id === topic?.chapterId)?.grade;
+  const selectedGrade = topicGrade || (['11','12'].includes(params.get('grade')) ? Number(params.get('grade')) : null);
+  const flat = useMemo(() => flatTopics(selectedGrade && subject ? { ...subject, chapters: subject.chapters.filter(c => !c.grade || c.grade === selectedGrade) } : subject), [subject, selectedGrade]);
   const full = flat.find((t) => t.id === topicId);
   const idx = flat.findIndex((t) => t.id === topicId);
-  const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'lecture';
+  const requestedTab = params.get('tab');
   const p = progress[topicId] || {};
   const batchParam = params.get('batch');
 
@@ -190,8 +219,9 @@ export default function HubTopic() {
   const course = findCourse(data, topic.classId);
   const batch = data.batches.find((b) => b.classId === topic.classId && (b.subjectIds || []).includes(subject.id) && (!batchParam || b.id === batchParam))
     || data.batches.find((b) => b.classId === topic.classId && (b.subjectIds || []).includes(subject.id));
-  const qs = batch ? `?batch=${batch.id}` : '';
-  const { practice, dpp } = splitQuestions(full.questions);
+  const qs = batch ? `?batch=${batch.id}${selectedGrade ? `&grade=${selectedGrade}` : ''}` : '';
+  const { practice, dpp, pyq, quiz } = splitQuestions(full.questions);
+  const tab = TABS.some((t) => t.id === requestedTab) ? requestedTab : batch?.catalogKey === 'neet-pyq-series' ? 'pyq' : batch?.catalogKey === 'neet-practice' ? 'practice' : 'lecture';
   const dppCount = full.dpps.length + dpp.length + chapter.dpps.length;
   const subjectUrl = batch ? `/hub/${topic.classId}/${batch.id}/${subject.id}?chapter=${topic.chapterId}` : `/hub/${topic.classId}`;
 
@@ -212,13 +242,15 @@ export default function HubTopic() {
         <button type="button" className="ap-btn ap-btn--ghost" aria-pressed={!!p.bookmarked} disabled={!progressActions} title={progressActions ? undefined : 'Log in to save topics'} onClick={() => progressActions.setBookmarked(topicId, !p.bookmarked)}><Bookmark size={18} aria-hidden="true" /> {p.bookmarked ? 'Saved' : 'Save topic'}</button>
         {idx < flat.length - 1 ? <Link className="ap-btn ap-btn--primary" to={`/hub/topic/${flat[idx + 1].id}${qs}`}>Next topic <ChevronRight size={18} aria-hidden="true" /></Link> : <button type="button" className="ap-btn ap-btn--primary" disabled>Next topic <ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
-      <Tabs tabs={TABS.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} label="Topic sections" />
+      <Tabs tabs={TABS.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
-        {tab === 'lecture' && <Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} />}
+        {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} />{localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3' && <LocalTrackerDemo key={topicId} />}</>}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}
         {tab === 'practice' && <Practice key={topicId} set="practice" questions={practice} attempts={p.attempts || 0} last={p.lastScore !== undefined ? { score: p.lastScore, total: p.lastTotal } : null} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t).catch(() => {})} />}
-        {tab === 'mine' && <MyNotes user={user} topicId={topicId} />}
+        {tab === 'pyq' && <PyqSection key={topicId} questions={pyq} progress={p} onAttempt={(s,t) => progressActions && progressActions.recordAttempt(topicId,s,t,'pyq').catch(() => {})} />}
+        {tab === 'quiz' && <Practice key={`quiz-${topicId}`} set="quiz" questions={quiz} attempts={p.quizAttempts || 0} last={p.quizLastScore !== undefined ? { score: p.quizLastScore, total: p.quizLastTotal } : null} onAttempt={(s,t) => progressActions && progressActions.recordAttempt(topicId,s,t,'quiz').catch(() => {})} />}
+        {tab === 'mine' && (localPreview ? <LocalNotes key={topicId} initial={notes[topicId] || ''} onSave={(value) => savePreviewNote(topicId, value)} /> : <MyNotes user={user} topicId={topicId} />)}
       </TabPanel>
     </div>
   );

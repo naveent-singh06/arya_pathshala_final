@@ -29,7 +29,7 @@ export const TEACHERS = [
     subject: 'Science',
     accent: 'science',
     photo: null,
-    intro: 'Teaches Science for Class 9 and Class 10, and Biology, Physics and Chemistry for NEET.',
+    intro: 'Teaches Science for Class 9 and Class 10, and Biology for NEET.',
     bioIsPlaceholder: true,
   },
 ];

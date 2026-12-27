@@ -131,3 +131,12 @@ test('report view explains why a session ended early', () => {
   render(<ReportViewForTest />);
   expect(screen.getByTestId('ft-end-reason')).toHaveTextContent(/tracking period for the lecture closed/);
 });
+
+test('student report shows saved watch percentage from the matching lecture, not camera time', async () => {
+  const makeClient = () => ({ myReports: async () => ({ ok: true, body: { reports: [report({ lectureId: 'L1', estimableSharePercent: 75 })] } }) });
+  const makeProgressClient = () => ({ myProgress: async () => ({ ok: true, body: { items: [{ lectureId: 'L2', percent: 99 }, { lectureId: 'L1', percent: 64, watchedSeconds: 120 }] } }) });
+  render(<MemoryRouter><AttentionReports makeClient={makeClient} makeProgressClient={makeProgressClient} /></MemoryRouter>);
+  expect(await screen.findByText('64% watched')).toBeInTheDocument();
+  expect(screen.queryByText('99% watched')).toBeNull();
+  expect(screen.getByText('75%')).toBeInTheDocument();
+});

@@ -1,0 +1,1528 @@
+[
+  {
+    "grade": 11,
+    "title": "The Living World",
+    "topics": [
+      [
+        "Characteristics of living organisms",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Biodiversity and the need to classify",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Taxonomy and systematics",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Species and taxonomic ranks",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Scientific names and binomial rules",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Taxonomic hierarchy examples",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Biological Classification",
+    "topics": [
+      [
+        "Changes in classification systems",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Five kingdom framework",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Monera: bacteria and archaea",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Cyanobacteria and mycoplasma",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Protista: major groups",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Fungi: major classes and reproduction",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Lichens and symbiosis",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Viruses, viroids and acellular forms",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Plant Kingdom",
+    "topics": [
+      [
+        "Plant classification and life cycles",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Algae: green, brown and red groups",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Bryophytes and alternation of generations",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Pteridophytes and vascular tissue",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Gymnosperms: features and examples",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Comparing plant groups and reproductive structures",
+        "Medium",
+        "Diagram MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Animal Kingdom",
+    "topics": [
+      [
+        "Criteria: symmetry, germ layers and body cavity",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Levels of organisation and segmentation",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Porifera, Cnidaria and Ctenophora",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Flatworms and roundworms",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Annelids and arthropods",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Molluscs and echinoderms",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Hemichordates and chordate traits",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Fishes, amphibians and reptiles",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Birds and mammals",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Classification examples and comparisons",
+        "Medium",
+        "Comparison MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Morphology of Flowering Plants",
+    "topics": [
+      [
+        "Roots and root modifications",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Stems and stem modifications",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Leaves, venation and phyllotaxy",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Leaf modifications and compound leaves",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Racemose and cymose inflorescence",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Flower structure and floral symmetry",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Aestivation and placentation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Fruit types and seed structure",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Floral formula and floral diagrams",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Fabaceae, Solanaceae and other illustrative families",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Malvaceae, Brassicaceae, Asteraceae and Poaceae",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Anatomy of Flowering Plants",
+    "topics": [
+      [
+        "Meristematic and permanent tissues",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Simple tissues: parenchyma, collenchyma, sclerenchyma",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Xylem and phloem",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Epidermal, ground and vascular systems",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Monocot and dicot root anatomy",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Monocot and dicot stem anatomy",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Dorsiventral and isobilateral leaves",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Structure-function comparisons",
+        "Medium",
+        "Diagram MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Structural Organisation in Animals",
+    "topics": [
+      [
+        "Epithelial tissue",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Connective tissue",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Muscle and nervous tissues",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Frog external morphology",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Frog digestion and nutrition",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Frog circulation and respiration",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Frog excretion and nervous coordination",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Frog reproductive organisation",
+        "Medium",
+        "Diagram MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Cell: The Unit of Life",
+    "topics": null
+  },
+  {
+    "grade": 11,
+    "title": "Biomolecules",
+    "topics": [
+      [
+        "Chemical analysis of living tissue",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Primary and secondary compounds",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Carbohydrate types and bonds",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Amino acids and protein organisation",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Lipids and membrane components",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Nucleotides and nucleic acids",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Enzyme properties and specificity",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Catalysis and factors affecting enzyme activity",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Enzyme classes, inhibition and cofactors",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Cell Cycle and Cell Division",
+    "topics": [
+      [
+        "Cell-cycle phases and checkpoints",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Interphase: G1, S, G2 and quiescence",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Mitotic stages and chromosome behaviour",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Cytokinesis in plants and animals",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Importance of mitosis",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Meiosis I and homologous chromosomes",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Crossing over and recombination",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Meiosis II and genetic variation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Mitosis versus meiosis",
+        "Medium",
+        "Comparison MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Photosynthesis in Higher Plants",
+    "topics": [
+      [
+        "Experiments and sites of photosynthesis",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Photosynthetic pigments and absorption",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Photosystems and light harvesting",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Electron transport and noncyclic phosphorylation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Cyclic phosphorylation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Chemiosmosis and ATP formation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Calvin cycle and carbon fixation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "C4 adaptation and pathway",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Photorespiration",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Environmental limiting factors",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Respiration in Plants",
+    "topics": [
+      [
+        "Aerobic and anaerobic routes",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Gas exchange in plants",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Glycolysis and pyruvate",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Fermentation pathways",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Formation of acetyl CoA",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "TCA cycle",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Electron transport and oxidative phosphorylation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "ATP accounting and respiratory balance",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Amphibolic metabolism",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Respiratory quotient",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Plant Growth and Development",
+    "topics": [
+      [
+        "Germination and conditions for growth",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Growth phases and rates",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Arithmetic and geometric growth",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Cell differentiation and developmental flexibility",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Auxin and apical dominance",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Gibberellins and cytokinins",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Ethylene and abscisic acid",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Plant hormone applications and interactions",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Breathing and Exchange of Gases",
+    "topics": [
+      [
+        "Respiratory organs across animals",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Human respiratory anatomy",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Inspiration and expiration mechanics",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Lung volumes and capacities",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Alveolar exchange and partial pressures",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Oxygen transport and dissociation curve",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Carbon dioxide transport",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Regulation of breathing",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Asthma, emphysema and occupational disorders",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Body Fluids and Circulation",
+    "topics": [
+      [
+        "Blood plasma and formed elements",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "ABO and Rh grouping",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Clotting and haemostasis",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Lymph and circulation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Human heart and chambers",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Blood vessels and circulation routes",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Cardiac conduction and cycle",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Cardiac output and ECG",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Double circulation and regulation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Cardiovascular disorders",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Excretory Products and Their Elimination",
+    "topics": [
+      [
+        "Nitrogenous wastes and excretion types",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Human urinary organs",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Nephron and blood supply",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Glomerular filtration",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Tubular reabsorption and secretion",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Countercurrent system and concentrated urine",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Water balance and hormone control",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Micturition and other excretory organs",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Renal disorders, dialysis and prevention",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Locomotion and Movement",
+    "topics": [
+      [
+        "Types of cell and body movement",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Skeletal muscle organisation",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Sarcomere and contractile proteins",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Sliding filament mechanism",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Muscle energetics and fatigue",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Axial and appendicular skeleton",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Joint types and movements",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Muscle and skeletal disorders",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Neural Control and Coordination",
+    "topics": [
+      [
+        "Neuron structure and types",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Resting membrane potential",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Action potentials and impulse conduction",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Synapses and neurotransmission",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Central nervous system and brain",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Spinal cord and reflex pathways",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Peripheral and autonomic divisions",
+        "Medium",
+        "Comparison MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 11,
+    "title": "Chemical Coordination and Integration",
+    "topics": [
+      [
+        "Hormones and signalling mechanisms",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Hypothalamus and pituitary",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Pineal and thyroid glands",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Parathyroids and calcium balance",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Adrenal glands and stress responses",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Pancreatic hormones and glucose regulation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Gonadal and other endocrine hormones",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Feedback regulation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Hypo- and hypersecretion disorders",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Sexual Reproduction in Flowering Plants",
+    "topics": [
+      [
+        "Flower reproductive organs",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Anther, microsporangium and pollen formation",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Ovule structure and embryo sac development",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Pollination types and agents",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Outbreeding devices and pollen-pistil recognition",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Double fertilisation and triple fusion",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Endosperm and embryo development",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Seeds and fruit formation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Apomixis, parthenocarpy and polyembryony",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Human Reproduction",
+    "topics": [
+      [
+        "Male reproductive organs and testis",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Female reproductive organs and ovary",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Spermatogenesis and hormonal control",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Oogenesis and follicular development",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Menstrual cycle and ovarian hormones",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Fertilisation and cleavage",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Blastocyst and implantation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Placenta and pregnancy",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Childbirth and lactation",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Reproductive Health",
+    "topics": [
+      [
+        "Reproductive health and awareness",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Population growth and family planning",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Contraceptive methods and mechanisms",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Medical termination of pregnancy",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Prenatal diagnosis and safeguards",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Sexually transmitted infections and prevention",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Infertility and assisted reproduction: IVF, ZIFT and GIFT",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Principles of Inheritance and Variation",
+    "topics": [
+      [
+        "Mendel's experiments and terminology",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Monohybrid crosses and segregation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Dihybrid crosses and independent assortment",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Incomplete dominance and codominance",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Multiple alleles and blood groups",
+        "Medium",
+        "Comparison MCQ"
+      ],
+      [
+        "Pleiotropy and polygenic traits",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Chromosomal theory of inheritance",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Linkage and recombination",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Sex determination in humans, birds and bees",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Pedigrees and sex-linked traits",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Single-gene disorders",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Chromosomal aneuploidies",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Molecular Basis of Inheritance",
+    "topics": [
+      [
+        "Evidence for DNA as genetic material",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "DNA and RNA chemistry and structure",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "DNA packaging and chromosomes",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Semiconservative DNA replication",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Central dogma and RNA transcription",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Genetic code and mutations",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Translation and protein synthesis",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Gene regulation and lac operon",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Human Genome Project and genomics",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "DNA profiling applications",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Evolution",
+    "topics": [
+      [
+        "Origin-of-life hypotheses",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Fossil and comparative evidence",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Embryological and molecular evidence",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Darwin and natural selection",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Adaptive radiation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Variation and mutation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Modern evolutionary synthesis",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Genetic drift and gene flow",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Hardy-Weinberg equilibrium",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Selection patterns and human evolution",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Human Health and Disease",
+    "topics": [
+      [
+        "Health, disease and pathogens",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Bacterial and viral diseases",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Protozoan infections including malaria",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Helminth and fungal infections",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Mosquito-borne diseases and prevention",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Innate and adaptive immunity",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Antibodies and vaccination",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Allergy and autoimmunity",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "HIV infection and AIDS",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Cancer biology and detection",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Substance abuse and adolescent health",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Microbes in Human Welfare",
+    "topics": [
+      [
+        "Microbes in foods and fermentation",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Industrial microbial products",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Antibiotics and bioactive molecules",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Primary and secondary sewage treatment",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Biogas production",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Biological pest control",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Biofertilisers and agricultural benefits",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Biotechnology: Principles and Processes",
+    "topics": [
+      [
+        "Principles of genetic engineering",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Restriction enzymes and ligases",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Cloning vectors and selectable markers",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Competent hosts and transformation",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "DNA isolation and purification",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "PCR and amplification",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Gel electrophoresis and DNA recovery",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Cloning workflow, bioreactors and downstream processing",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Biotechnology and Its Applications",
+    "topics": [
+      [
+        "Genetically modified crops and Bt proteins",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "RNA interference and pest resistance",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Recombinant insulin and vaccines",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Gene therapy and molecular diagnosis",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Transgenic animals and research",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Biosafety and ethical concerns",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Patents, biopiracy and benefit sharing",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Organisms and Populations",
+    "topics": [
+      [
+        "Organisms and their environmental context",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Population density and demographic measures",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Birth and death rates",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Age structure and population pyramids",
+        "Medium",
+        "Diagram MCQ"
+      ],
+      [
+        "Exponential and logistic growth",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Mutualism and commensal relationships",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Competition and resource partitioning",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Predation and parasitism",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Ecosystem",
+    "topics": [
+      [
+        "Ecosystem components and functions",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Primary and secondary productivity",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Decomposition stages and controls",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Food chains and trophic relationships",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Energy transfer and ecological efficiency",
+        "Hard",
+        "Application MCQ"
+      ],
+      [
+        "Pyramids of number, biomass and energy",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  },
+  {
+    "grade": 12,
+    "title": "Biodiversity and Conservation",
+    "topics": [
+      [
+        "Levels of biological diversity",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Latitudinal gradients and diversity patterns",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Species-area relationship",
+        "Easy",
+        "Concept MCQ"
+      ],
+      [
+        "Biodiversity importance and stability",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Drivers of biodiversity loss",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Endangerment and extinction",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "In-situ conservation and protected areas",
+        "Medium",
+        "Concept MCQ"
+      ],
+      [
+        "Ex-situ approaches, hotspots and conservation records",
+        "Medium",
+        "Concept MCQ"
+      ]
+    ]
+  }
+]

@@ -121,11 +121,11 @@ service cloud.firestore {
     }
     function validChapter(d) {
       return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'subjectId', 100)
-        && optText(d, 'description', 2000);
+        && optText(d, 'description', 2000) && (!('grade' in d) || (d.classId == 'neet' && d.grade in [11, 12]));
     }
     function validTopic(d) {
       return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'title', 200) && okText(d, 'chapterId', 100)
-        && okText(d, 'subjectId', 100) && okLevel(d) && optText(d, 'description', 2000);
+        && okText(d, 'subjectId', 100) && okLevel(d) && optText(d, 'description', 2000) && optText(d, 'questionType', 60);
     }
     function courseDoc(classId) {
       return get(/databases/$(database)/documents/courses/$(classId)).data;
@@ -192,7 +192,9 @@ service cloud.firestore {
     function validQuestion(d) {
       return okStatus(d) && okClass(d) && okText(d, 'question', 2000) && okText(d, 'topicId', 100)
         && d.options is list && d.options.size() == 4 && d.correctIndex is int && d.correctIndex >= 0 && d.correctIndex < 4
-        && okLevel(d) && optText(d, 'explanation', 4000);
+        && okLevel(d) && optText(d, 'explanation', 4000)
+        && (!('set' in d) || d.set in ['practice', 'dpp', 'pyq', 'quiz'])
+        && (d.get('set', 'practice') != 'pyq' || (d.year is int && d.year >= 1950 && d.year <= 2100 && okText(d, 'source', 250)));
     }
 
     function validCourse(d) {
@@ -206,7 +208,10 @@ service cloud.firestore {
     function validBatch(d) {
       return okStatus(d) && okOrder(d) && okClass(d) && okText(d, 'name', 120) && optText(d, 'description', 2000)
         && optText(d, 'session', 40) && optText(d, 'duration', 60) && optUrl(d, 'coverUrl')
-        && optIds(d, 'subjectIds') && optIds(d, 'teacherIds') && optSetting(d);
+        && optIds(d, 'subjectIds') && optIds(d, 'teacherIds') && optSetting(d)
+        && (!('catalogGrade' in d) || d.catalogGrade == 'both' || (d.classId == 'neet' && d.catalogGrade in ['11','12']))
+        && (!('catalogType' in d) || d.catalogType in ['inherit', 'free', 'paid', 'both'])
+        && (!('catalogKey' in d) || d.catalogKey == '' || (d.classId == 'neet' && d.catalogKey in ['neet-topic-wise', 'neet-pyq-series', 'neet-practice']));
     }
     function validTeacher(d) {
       return okStatus(d) && okOrder(d) && okText(d, 'name', 120) && optText(d, 'subjects', 200) && optText(d, 'bio', 2000) && optUrl(d, 'photoUrl');
@@ -288,7 +293,7 @@ service cloud.firestore {
     match /users/{uid}/hubProgress/{topicId} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['completed', 'bookmarked', 'lastVisited', 'title', 'attempts', 'lastScore', 'lastTotal', 'dppAttempts', 'dppLastScore', 'dppLastTotal', 'lastStudiedAt'])
+        && request.resource.data.keys().hasOnly(['completed', 'bookmarked', 'lastVisited', 'title', 'attempts', 'lastScore', 'lastTotal', 'dppAttempts', 'dppLastScore', 'dppLastTotal', 'pyqAttempts', 'pyqLastScore', 'pyqLastTotal', 'quizAttempts', 'quizLastScore', 'quizLastTotal', 'lastStudiedAt'])
         && (!('title' in request.resource.data) || request.resource.data.title.size() <= 200);
     }
     match /users/{uid}/hubNotes/{topicId} {

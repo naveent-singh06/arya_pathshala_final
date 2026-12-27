@@ -1,4 +1,4 @@
-// The ONLY place in the browser code that asks for the camera. Nothing here runs unless:
+// The ONLY place in the browser code that asks for the camera. The student tracking adapter runs only if:
 //   1. the build flag REACT_APP_FACE_TRACKER_CAMERA is exactly "true" (it is not set in any shipped build), AND
 //   2. the session controller asked for it AFTER the server said tracking is eligible (see trackingSession.js).
 // It asks for video only (never audio), at a small size and low frame rate, and stop() releases every track.
@@ -60,4 +60,18 @@ export function createCameraAdapter({ mediaDevices, enabled = cameraFeatureEnabl
     isActive: () => !!stream && stream.getTracks().some((t) => t.readyState !== 'ended'),
     onInterrupted(fn) { onInterrupted = fn; },
   };
+}
+
+// Independent, development-only adult self-preview. Cannot start in any shipped build.
+export const ownCameraCheckAllowed = (hostname = typeof window !== 'undefined' ? window.location.hostname : '', mode = process.env.NODE_ENV) =>
+  mode === 'development' && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname);
+
+export async function requestPrivatePreview({ consent, deviceId } = {}) {
+  if (!ownCameraCheckAllowed() || consent !== true) throw new Error('Private preview unavailable');
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 10, max: 15 }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }) }, audio: false });
+}
+
+export async function listPrivatePreviewDevices(stream) {
+  if (!ownCameraCheckAllowed() || !stream?.getVideoTracks().some(track => track.readyState === 'live')) return [];
+  return navigator.mediaDevices.enumerateDevices();
 }

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, Clock, Users } from 'lucide-react';
 import { findCourse, buildTree, batchSubjects, batchTeachers, subjectProgress, batchProgress } from '../../cms/model';
 import { PageHead, ProgressBar, EmptyState } from '../../components/learn/shared';
@@ -10,15 +10,18 @@ import '../../styles/hub.css';
 /** Step 3: the batch dashboard. */
 export default function HubBatch() {
   const { classId, batchId } = useParams();
-  const { data, progress, enrolled, enroll, leave, user } = useHub();
+  const [params] = useSearchParams();
+  const grade = classId === 'neet' && ['11','12'].includes(params.get('grade')) ? Number(params.get('grade')) : null;
+  const gradeQuery = grade ? `?grade=${grade}` : '';
+  const { data, progress, enrolled, enroll, leave, user, localPreview } = useHub();
   const batch = data.batches.find((b) => b.id === batchId && b.classId === classId);
   const course = findCourse(data, classId);
   const subjects = useMemo(() => {
     if (!batch) return [];
     const ids = new Set(batchSubjects(data, batch).map((s) => s.id));
     const tree = buildTree(data, classId).filter((s) => ids.has(s.id));
-    return (batch.subjectIds || []).map((id) => tree.find((s) => s.id === id)).filter(Boolean);
-  }, [data, batch, classId]);
+    return (batch.subjectIds || []).map((id) => tree.find((s) => s.id === id)).filter(Boolean).map(s => grade ? { ...s, chapters: s.chapters.filter(c => !c.grade || c.grade === grade) } : s);
+  }, [data, batch, classId, grade]);
   const topicIds = useMemo(() => new Set(subjects.flatMap((s) => s.chapters.flatMap((c) => c.topics.map((t) => t.id)))), [subjects]);
   const topics = useMemo(() => subjects.flatMap((s) => s.chapters.flatMap((c) => c.topics.map((t) => ({ ...t, subjectId: s.id })))), [subjects]);
   const recent = useMemo(() => {
@@ -31,12 +34,12 @@ export default function HubBatch() {
   const joined = enrolled.includes(batch.id);
   const next = recent.length ? recent[0] : topics.find((t) => !(progress[t.id] && progress[t.id].completed)) || topics[0];
   const chapters = subjects.flatMap((s) => s.chapters.map((c) => ({ ...c, subject: s })));
-  const qs = `?batch=${batch.id}`;
+  const qs = `?batch=${batch.id}${grade ? `&grade=${grade}` : ''}`;
 
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
       <nav className="ap-crumbs" aria-label="Breadcrumb"><Link to="/hub">All courses</Link> / <Link to={`/hub/${classId}`}>{course.title}</Link> / <span aria-current="page">{batch.name}</span></nav>
-      <PageHead title={batch.name} description={batch.description || ''} />
+      <PageHead title={grade ? `${batch.name} · Class ${grade}` : batch.name} description={batch.description || ''} />
       <section className="ap-card ap-panel hub-overview" aria-label="Batch overview">
         {batch.coverUrl && <img className="hub-overview__cover" src={batch.coverUrl} alt="" loading="lazy" />}
         <div className="ap-stack" style={{ gap: 8 }}>
@@ -46,7 +49,7 @@ export default function HubBatch() {
           <div className="ap-row ap-row--wrap">
             {next && <Link className="ap-btn ap-btn--accent" to={`/hub/topic/${next.id}${qs}`}><Clock size={16} aria-hidden="true" /> {recent.length ? 'Continue learning' : 'Start learning'}</Link>}
             {joined ? <button type="button" className="ap-btn ap-btn--ghost" onClick={() => leave && leave(batch.id).catch(() => {})}>Enrolled. Leave batch</button>
-              : user && enroll ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => enroll(batch.id, classId).catch(() => {})}>Enroll in this batch</button>
+              : (user || localPreview) && enroll ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => enroll(batch.id, classId).catch(() => {})}>Enroll in this batch</button>
               : <Link className="ap-btn ap-btn--primary" to="/login">Log in to enroll</Link>}
           </div>
         </div>
@@ -59,7 +62,7 @@ export default function HubBatch() {
             {subjects.map((s) => {
               const sp = subjectProgress(s, progress);
               return (
-                <Link key={s.id} to={`/hub/${classId}/${batch.id}/${s.id}`} className="ap-card hub-subject">
+                <Link key={s.id} to={`/hub/${classId}/${batch.id}/${s.id}${gradeQuery}`} className="ap-card hub-subject">
                   {s.imageUrl && <img src={s.imageUrl} alt="" loading="lazy" className="hub-subject__img" />}
                   <h3>{s.name}</h3>
                   <p className="ap-muted">{s.chapters.length} chapters · {sp.done}/{sp.total} topics</p>
@@ -74,7 +77,7 @@ export default function HubBatch() {
       <section aria-label="Chapters" className="ap-card ap-panel">
         <h2>Chapters</h2>
         {!chapters.length ? <p className="ap-muted">No chapters published yet.</p> : (
-          <ul className="ap-bullets">{chapters.map((c) => <li key={c.id}><Link to={`/hub/${classId}/${batch.id}/${c.subject.id}?chapter=${c.id}`}>{c.subject.name}: {c.number ? `Chapter ${c.number}: ` : ''}{c.title}</Link></li>)}</ul>
+          <ul className="ap-bullets">{chapters.map((c) => <li key={c.id}><Link to={`/hub/${classId}/${batch.id}/${c.subject.id}?chapter=${c.id}${grade ? `&grade=${grade}` : ''}`}>{c.subject.name}: {c.number ? `Chapter ${c.number}: ` : ''}{c.title}</Link></li>)}</ul>
         )}
       </section>
 

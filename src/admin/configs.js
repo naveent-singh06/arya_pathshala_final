@@ -2,6 +2,7 @@ import { parseYouTube } from '../cms/youtube';
 import { parseDrive } from '../cms/drive';
 import { normalizeLink, PLATFORMS } from '../cms/links';
 import { DIFFICULTIES, RESOURCE_TYPES } from '../cms/model';
+import { NEET_TRACKS, trackFor } from '../cms/catalogTracks';
 import { normalizeSetting } from '../engagement/monitoring';
 import { parseDurationText } from '../engagement/lectureDuration';
 
@@ -67,6 +68,7 @@ export const MANAGERS = {
     title: 'Chapters', singular: 'chapter', levels: 2, parent: 'subjectId', titleKey: 'title',
     fields: [
       { key: 'number', label: 'Chapter number', type: 'number' },
+      { key: 'grade', label: 'NEET biology class (optional)', type: 'select', options: [{value:'',label:'Not set'}, {value:'11',label:'Class 11'}, {value:'12',label:'Class 12'}] },
       { key: 'title', label: 'Chapter title', type: 'text', required: true },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'order', label: 'Display order', type: 'number', help: 'Lower numbers show first.' },
@@ -74,7 +76,7 @@ export const MANAGERS = {
     build(form) {
       const errors = {};
       base(form, errors, { levels: 2, titleKey: 'title', titleLabel: 'Chapter title' });
-      return { errors, data: { ...scopeIds(form, 2), number: num(form.number) || 0, title: text(form.title), description: text(form.description), order: num(form.order) || 0 } };
+      return { errors, data: { ...scopeIds(form, 2), number: num(form.number) || 0, ...(form.classId === 'neet' && [11,12].includes(Number(form.grade)) ? { grade: Number(form.grade) } : {}), title: text(form.title), description: text(form.description), order: num(form.order) || 0 } };
     },
   },
   topics: {
@@ -83,12 +85,13 @@ export const MANAGERS = {
       { key: 'title', label: 'Topic title', type: 'text', required: true },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'difficulty', label: 'Difficulty', type: 'select', options: DIFFICULTIES },
+      { key: 'questionType', label: 'Question type', type: 'select', options: ['Concept MCQ', 'Comparison MCQ', 'Diagram MCQ', 'Statement MCQ', 'Application MCQ'] },
       { key: 'order', label: 'Display order', type: 'number', help: 'Lower numbers show first.' },
     ],
     build(form) {
       const errors = {};
       base(form, errors, { levels: 3, titleKey: 'title', titleLabel: 'Topic title' });
-      return { errors, data: { ...scopeIds(form, 3), title: text(form.title), description: text(form.description), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', order: num(form.order) || 0 } };
+      return { errors, data: { ...scopeIds(form, 3), title: text(form.title), description: text(form.description), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', questionType: text(form.questionType).slice(0,60), order: num(form.order) || 0 } };
     },
   },
   lectures: {
@@ -165,7 +168,9 @@ export const MANAGERS = {
       { key: 'correctIndex', label: 'Correct answer', type: 'select', options: ['A', 'B', 'C', 'D'], valueByIndex: true },
       { key: 'explanation', label: 'Explanation', type: 'textarea' },
       { key: 'difficulty', label: 'Difficulty', type: 'select', options: DIFFICULTIES },
-      { key: 'set', label: 'Where it appears', type: 'select', options: [{ value: 'practice', label: 'Practice questions' }, { value: 'dpp', label: 'DPP (daily practice problems)' }] },
+      { key: 'set', label: 'Where it appears', type: 'select', options: [{ value: 'practice', label: 'Practice questions' }, { value: 'dpp', label: 'DPP (daily practice problems)' }, { value: 'pyq', label: 'Previous-year questions' }, { value: 'quiz', label: 'Topic quiz' }] },
+      { key: 'year', label: 'PYQ exam year (required for PYQ)', type: 'number', help: 'Enter the verified original exam year; do not invent past-paper questions.' },
+      { key: 'source', label: 'PYQ source / paper reference (required for PYQ)', type: 'text', help: 'Identify the exact paper and question so the source can be verified.' },
       { key: 'order', label: 'Display order', type: 'number' },
     ],
     build(form) {
@@ -179,11 +184,15 @@ export const MANAGERS = {
       if (!errors.o0 && !errors.o1 && !errors.o2 && !errors.o3 && unique.size < 4) errors.o3 = 'Each option must be different.';
       const ci = Number(form.correctIndex);
       if (!(ci >= 0 && ci <= 3)) errors.correctIndex = 'Choose the correct answer.';
+      const set = ['dpp', 'pyq', 'quiz'].includes(form.set) ? form.set : 'practice';
+      const year = num(form.year);
+      if (set === 'pyq' && (!Number.isInteger(year) || year < 1950 || year > new Date().getFullYear())) errors.year = 'Enter a valid past exam year.';
+      if (set === 'pyq' && (!text(form.source) || text(form.source).length > 250)) errors.source = 'Enter a verified source reference (max 250 characters).';
       return {
         errors,
         data: {
           ...scopeIds(form, 4), question: text(form.question), options, correctIndex: ci >= 0 && ci <= 3 ? ci : 0,
-          explanation: text(form.explanation), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', type: 'mcq', set: form.set === 'dpp' ? 'dpp' : 'practice', order: num(form.order) || 0,
+          explanation: text(form.explanation), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', type: 'mcq', set, ...(set === 'pyq' ? { year, source: text(form.source) } : {}), order: num(form.order) || 0,
         },
       };
     },
@@ -223,6 +232,9 @@ export const MANAGERS = {
       { key: 'name', label: 'Batch name', type: 'text', required: true, help: 'For example "Class 9 Foundation Batch".' },
       { key: 'description', label: 'Description', type: 'textarea' },
       { key: 'session', label: 'Academic session', type: 'text', help: 'For example 2026-27' },
+      { key: 'catalogGrade', label: 'NEET class (homepage)', type: 'select', options: [{value:'both',label:'Both Class 11 and 12'}, {value:'11',label:'Class 11'}, {value:'12',label:'Class 12'}], help: 'For NEET only; choose which class shows this batch.' },
+      { key: 'catalogType', label: 'Homepage batch type', type: 'select', options: [{ value: 'inherit', label: 'Use course classification' }, { value: 'free', label: 'Free' }, { value: 'paid', label: 'Paid' }, { value: 'both', label: 'Free and Paid' }], help: 'Controls the homepage filter only. It does not grant paid access or change monitoring. Publish the batch to show it to learners.' },
+      { key: 'catalogKey', label: 'NEET learning track (optional)', type: 'select', options: [{ value: '', label: 'No specific track' }, ...NEET_TRACKS], help: 'Assign a published NEET batch to its exact course card; leave blank for other classes.' },
       { key: 'duration', label: 'Course duration', type: 'text', help: 'For example "10 months"' },
       { key: 'coverUrl', label: 'Cover image link (optional)', type: 'text', help: 'A https:// picture link.' },
       { key: 'subjectIds', label: 'Subjects in this batch', type: 'multi', from: 'subjects', help: 'Tick the subjects students of this batch study. Subjects are listed for the selected class.' },
@@ -236,11 +248,15 @@ export const MANAGERS = {
       const cover = httpsOrEmpty(form.coverUrl);
       if (!cover.ok) errors.coverUrl = 'Use a full https:// link.';
       const ids = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
+      const catalogType = text(form.catalogType) || 'inherit';
+      if (!['inherit', 'free', 'paid', 'both'].includes(catalogType)) errors.catalogType = 'Choose Free, Paid, Both or inherit.';
+      const catalogKey = text(form.catalogKey);
+      if (catalogKey && (form.classId !== 'neet' || !trackFor(catalogKey))) errors.catalogKey = 'Select a valid track for a NEET batch only.';
       return {
         errors,
         data: {
           ...scopeIds(form, 1), name: text(form.name), description: text(form.description), session: text(form.session), duration: text(form.duration),
-          coverUrl: cover.ok ? cover.value : '', subjectIds: ids(form.subjectIds), teacherIds: ids(form.teacherIds), monitoring: normalizeSetting(form.monitoring), order: num(form.order) || 0,
+          coverUrl: cover.ok ? cover.value : '', catalogType, catalogGrade: form.classId === 'neet' && ['11', '12'].includes(text(form.catalogGrade)) ? text(form.catalogGrade) : 'both', catalogKey: form.classId === 'neet' && trackFor(catalogKey) ? catalogKey : '', subjectIds: ids(form.subjectIds), teacherIds: ids(form.teacherIds), monitoring: normalizeSetting(form.monitoring), order: num(form.order) || 0,
         },
       };
     },

@@ -28,6 +28,7 @@ export default function HubLayout() {
   }
   return (
     <HubContext.Provider value={hub.value}>
+      {hub.value.localPreview && <DemoNote>LOCAL PREVIEW ONLY — sample course structure; progress stays in this browser. No Firebase data, authentication or admin permissions are simulated.</DemoNote>}
       {prog && <DemoNote>{prog}</DemoNote>}
       <Outlet />
     </HubContext.Provider>

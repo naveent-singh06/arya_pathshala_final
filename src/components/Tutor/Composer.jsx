@@ -3,10 +3,12 @@ import { SendHorizontal, Square } from "lucide-react";
 import { LIMITS } from "./constants";
 import styles from "./Tutor.module.css";
 
-export default function Composer({ onSend, onStop, generating, focusKey }) {
-  const [value, setValue] = useState("");
+export default function Composer({ onSend, onStop, generating, focusKey, initialValue = "" }) {
+  const [value, setValue] = useState(initialValue);
   const [sending, setSending] = useState(false);
   const areaRef = useRef(null);
+
+  useEffect(() => { if (initialValue) setValue(initialValue); }, [initialValue]);
 
   // Grow the box with the text (up to a limit).
   useEffect(() => {
