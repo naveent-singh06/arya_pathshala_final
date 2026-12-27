@@ -32,13 +32,13 @@ export function simulateTrackerReport() {
   };
 }
 
-export default function LocalTrackerDemo() {
-  const [report, setReport] = useState(null);
+export default function LocalTrackerDemo({ presentation = false }) {
+  const [report, setReport] = useState(() => presentation ? simulateTrackerReport() : null);
   const [example, setExample] = useState(null);
   return (
-    <section className="ap-card ap-panel" aria-label="Local Face Tracker simulation">
+    <section className="ap-card ap-panel" aria-label={presentation ? "Presentation Face Tracker simulation" : "Local Face Tracker simulation"}>
       <h2>Phase 3D Face Tracker <span className="ap-badge">Demo only</span></h2>
-      <p><strong>AI tracker OFF.</strong> Simulated data only.</p>
+      <p><strong>AI tracker OFF.</strong> Simulated data only. {presentation && "The example is not connected to the presenter camera or any student."}</p>
       <details><summary>About the demo</summary><p>The report simulation uses no camera or microphone. Real tracking needs an approved model and consent.</p></details>
       <div className="ap-row ap-row--wrap" aria-label="Simulated signals">
         <button type="button" className="ap-btn ap-btn--sm ap-btn--ghost" onClick={() => setExample('facing')}>Demo: screen-facing</button>

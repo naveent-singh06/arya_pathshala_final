@@ -5,6 +5,7 @@ import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, res
 import QuestionRunner from './QuestionRunner';
 import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
+import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL } from '../../cms/cellShowcase';
 import { loadNote, saveNote, deleteNote } from '../../cms/userData';
 import { Tabs, TabPanel, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
@@ -33,18 +34,19 @@ const TABS = [
 
 const getToken = () => (auth && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
-function Lectures({ lectures, data, enrolled, signedIn, localPreview }) {
+function Lectures({ lectures, data, enrolled, signedIn, localPreview, presentationDemo, presenterUser }) {
   const [i, setI] = useState(0);
   const bus = useMemo(() => createPlaybackBus(), [lectures.length ? lectures[Math.min(i, lectures.length - 1)].id : '']); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lectures.length) return <EmptyState title="Lecture coming soon">The video for this topic has not been published yet.</EmptyState>;
   const l = lectures[Math.min(i, lectures.length - 1)];
   // Free or unclassified courses (and anything an admin has not switched on) keep the ordinary player.
-  const tracked = signedIn && monitoringForLecture(data, l, enrolled).allowed;
+  const showcase = presentationDemo && l.demo === true && l.youtubeVideoId === "Hh_hNQIMCp0";
+  const tracked = !showcase && signedIn && monitoringForLecture(data, l, enrolled).allowed;
   return (
     <div className="ap-stack" style={{ gap: 12 }}>
       {tracked
         ? <TrackedPlayer key={l.id} lecture={l} getToken={getToken} onPlayback={bus.emit} />
-        : localPreview ? <div className="hub-demo-video-row"><div className="hub-demo-video-main"><LocalPreviewPlayer key={l.id} lecture={l} /></div>{l.youtubeVideoId === "Hh_hNQIMCp0" && <LocalCameraCheck />}</div> : <PlainPlayer lecture={l} />}
+        : (localPreview || showcase) ? <div className="hub-demo-video-row"><div className="hub-demo-video-main"><LocalPreviewPlayer key={l.id} lecture={l} persistLocal={!!localPreview} /></div>{l.youtubeVideoId === "Hh_hNQIMCp0" && (localPreview || presenterUser) && <LocalCameraCheck key={l.id} presenterUser={showcase ? presenterUser : null} />}</div> : <PlainPlayer lecture={l} />}
       {signedIn && <DemoNotice key={`demo-${l.id}`} lecture={l} getToken={getToken} />}
       {tracked && <p className="ap-muted">Your watch time for this lecture is saved to your account. {cameraFeatureEnabled() ? 'The camera is used only if you choose to start camera tracking below.' : 'No camera is used.'}</p>}
       {tracked && <FaceTrackerPanel key={l.id} lecture={l} getToken={getToken} playbackBus={bus} />}
@@ -82,6 +84,7 @@ function Notes({ resources }) {
                 ? <Link className="ap-btn ap-btn--primary ap-btn--sm" to={link.href}><ListChecks size={16} aria-hidden="true" /> Take the quiz</Link>
                 : <a className="ap-btn ap-btn--primary ap-btn--sm" href={link.href} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> {isQuiz ? 'Open the quiz' : d.ok ? 'Open in Google Drive' : 'Open link'}</a>}
               {d.ok && <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" aria-expanded={viewing === r.id} onClick={() => setViewing(viewing === r.id ? null : r.id)}>{viewing === r.id ? 'Hide viewer' : 'Read here'}</button>}
+              {r.demo && r.externalUrl === DEMO_CELL_NOTES_URL && <a className="ap-btn ap-btn--ghost ap-btn--sm" href={r.externalUrl} download="cell-notes.pdf"><Download size={16} aria-hidden="true" /> Download demo PDF</a>}
               {d.ok && d.downloadUrl && <a className="ap-btn ap-btn--ghost ap-btn--sm" href={d.downloadUrl} target="_blank" rel="noopener noreferrer"><Download size={16} aria-hidden="true" /> Download</a>}
             </div>
             {d.ok && viewing === r.id && (
@@ -196,7 +199,7 @@ function LocalNotes({ initial, onSave }) {
 export default function HubTopic() {
   const { topicId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data, user, progress, progressActions, enrolled, localPreview, notes, savePreviewNote } = useHub();
+  const { data, user, isAdmin, progress, progressActions, enrolled, localPreview, notes, savePreviewNote } = useHub();
   const topic = data.topics.find((t) => t.id === topicId);
   const tree = useMemo(() => (topic ? buildTree(data, topic.classId) : []), [data, topic]);
   const subject = tree.find((s) => s.id === (topic && topic.subjectId));
@@ -223,6 +226,7 @@ export default function HubTopic() {
   const { practice, dpp, pyq, quiz } = splitQuestions(full.questions);
   const tab = TABS.some((t) => t.id === requestedTab) ? requestedTab : batch?.catalogKey === 'neet-pyq-series' ? 'pyq' : batch?.catalogKey === 'neet-practice' ? 'practice' : 'lecture';
   const dppCount = full.dpps.length + dpp.length + chapter.dpps.length;
+  const presentationDemo = topicId === DEMO_CELL_TOPIC_ID && topic.demo === true && topic.importSource === "local-curriculum-v1";
   const subjectUrl = batch ? `/hub/${topic.classId}/${batch.id}/${subject.id}?chapter=${topic.chapterId}` : `/hub/${topic.classId}`;
 
   return (
@@ -235,6 +239,7 @@ export default function HubTopic() {
         <h1>{topic.title}</h1>
         <p className="ap-muted">{subject.name}{chapter ? `, ${chapter.number ? `Chapter ${chapter.number}: ` : ''}${chapter.title}` : ''} · {difficultyLabel(topic.difficulty)}</p>
         {topic.description && <p>{topic.description}</p>}
+        {presentationDemo && <Link className="ap-btn ap-btn--ghost" to={`/tutor?topic=${encodeURIComponent(topic.title)}&subject=${encodeURIComponent(subject.name)}&level=${encodeURIComponent(course?.title || "NEET")}`}>Try with AI Tutor</Link>}
       </header>
       <div className="ap-navrow">
         {idx > 0 ? <Link className="ap-btn ap-btn--ghost" to={`/hub/topic/${flat[idx - 1].id}${qs}`}><ChevronLeft size={18} aria-hidden="true" /> Previous topic</Link> : <button type="button" className="ap-btn ap-btn--ghost" disabled><ChevronLeft size={18} aria-hidden="true" /> Previous topic</button>}
@@ -244,7 +249,7 @@ export default function HubTopic() {
       </div>
       <Tabs tabs={TABS.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
-        {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} />{localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3' && <LocalTrackerDemo key={topicId} />}</>}
+        {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} presentationDemo={presentationDemo} presenterUser={presentationDemo && isAdmin ? user : null} />{(presentationDemo || (localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3')) && <LocalTrackerDemo key={topicId} presentation={presentationDemo} />}</>}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}
         {tab === 'practice' && <Practice key={topicId} set="practice" questions={practice} attempts={p.attempts || 0} last={p.lastScore !== undefined ? { score: p.lastScore, total: p.lastTotal } : null} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t).catch(() => {})} />}

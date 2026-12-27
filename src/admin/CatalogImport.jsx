@@ -22,8 +22,8 @@ export default function CatalogImport() {
   }
   return <section className="ap-card ap-panel ap-stack">
     <h2>Publish reviewed demo curriculum</h2>
-    <p>Copy the localhost curriculum outline into Manage Content: {counts.batches} demo batches, {counts.chapters} chapters, {counts.topics} topics, {counts.lectures} supplied lecture and {counts.questions} practice questions. NEET Biology includes Classes 11 and 12. All records remain editable.</p>
-    <p className="ap-muted">No existing record is overwritten. Demo items are free catalog entries, not paid entitlements. Teacher PDFs and DPP files are not invented. Camera monitoring remains off.</p>
+    <p>Copy the localhost curriculum outline into Manage Content: {counts.batches} demo batches, {counts.chapters} chapters, {counts.topics} topics, {counts.lectures} supplied lecture and {counts.questions} sample questions and {counts.resources || 0} sample PDFs. NEET Biology includes Classes 11 and 12. All records remain editable.</p>
+    <p className="ap-muted">No existing record is overwritten. Demo items are free catalog entries, not paid entitlements. Original sample notes and questions are labelled as demo; teacher resources can be added separately. Camera monitoring remains off.</p>
     <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} /> Publish these clearly labelled demo records to the live Study Hub.</label>
     <div><button className="ap-btn ap-btn--primary" type="button" onClick={publish} disabled={!confirmed || busy || content.status !== 'ready'}>{busy ? 'Publishing…' : 'Publish demo curriculum'}</button></div>
     {progress && <Notice kind="info">{progress.created + progress.skipped} / {progress.total} checked. {progress.created} created, {progress.skipped} already imported.</Notice>}

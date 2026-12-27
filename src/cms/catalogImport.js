@@ -1,4 +1,5 @@
 import { buildLocalPreview } from './localPreview';
+import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL, CELL_SHOWCASE_QUESTIONS } from './cellShowcase';
 
 // Copy only the reviewed demo curriculum into dedicated CMS records. Subjects are
 // shared across batches so edits in Manage Content apply to every relevant batch.
@@ -41,6 +42,11 @@ export function buildCatalogImport() {
     const topicId = ids.get(q.topicId);
     add('questions', `${topicId}-q${q.order}`, { ...q, subjectId: ids.get(q.subjectId), chapterId: ids.get(q.chapterId), topicId });
   });
+  // The exact supplied Cell lecture gets a complete, clearly labelled lesson demonstration.
+  const scope = { classId: 'neet', subjectId: 'catalog-demo-v1-neet-biology', chapterId: 'catalog-demo-v1-neet-biology-11-ch8', topicId: DEMO_CELL_TOPIC_ID };
+  CELL_SHOWCASE_QUESTIONS.forEach(([set, difficulty, question, options, correctIndex, explanation], i) =>
+    add('questions', `${DEMO_CELL_TOPIC_ID}-showcase-q${i+1}`, { ...scope, set, difficulty, type: 'mcq', question: `Demo: ${question}`, options, correctIndex, explanation, order: i+1 }));
+  add('resources', `${DEMO_CELL_TOPIC_ID}-showcase-notes`, { ...scope, type: 'Chapter Notes', title: 'Prokaryotic vs Eukaryotic Cells (Demo PDF)', externalUrl: DEMO_CELL_NOTES_URL, description: 'Original sample notes for this demonstration, not teacher-uploaded material. Replace or add your own Google Drive PDFs in Manage Content.', order: 1 });
   preview.batches.forEach((b) => {
     const { catalogKey, ...fields } = b;
     add('batches', `${prefix}${slug(catalogKey)}`, { ...fields, name: `${b.name} (Demo)`,
