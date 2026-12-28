@@ -34,7 +34,7 @@ export function getReferenceBooks(question, subject, topicId) {
   // questions use a fixed academic keyword match, never an external query.
   const known = {
     photosynthesis:'biology', prokaryotic:'biology', membrane:'biology', 'cell-cycle':'biology', dna:'biology',
-    respiration:'biology', cells:'biology', curriculum:'biology', newton:'physics', circuit:'physics',
+    respiration:'biology', mitochondria:'biology', cells:'biology', curriculum:'biology', newton:'physics', circuit:'physics',
     quadratic:'mathematics', chemical:'chemistry', atom:'chemistry',
   }[topicId];
   const selected = REFERENCE_BOOKS[subject] ? subject : known ||

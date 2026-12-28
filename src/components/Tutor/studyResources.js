@@ -1,4 +1,5 @@
 import biologyCurriculum from '../../data/neetBiologyCurriculum.json';
+import cellTopics from '../../data/cellTopics.json';
 import { getReferenceBooks, REFERENCE_BOOKS } from './referenceBooks';
 
 // Vetted resource URLs, no remote requests. A Google search link uses only a fixed academic topic.
@@ -12,6 +13,7 @@ const topic = (id, title, match, visual, links) => ({ id, title, match, visual, 
 // Exact destinations checked against their publishers' official pages.
 // The illustrations are simplified, original educational drawings.
 export const TOPICS = [
+  topic('mitochondria', 'Mitochondria', /\bmitochondri(?:a|on|al)\b/i, 'mitochondria', [openstax('4-3-eukaryotic-cells#:~:text=Mitochondria', 'Mitochondria structure and function'), openstax('7-3-oxidation-of-pyruvate-and-the-citric-acid-cycle','Citric acid cycle')]),
   topic('photosynthesis', 'Photosynthesis', /photosynth|प्रकाश\s*संश्लेषण/i, 'photosynthesis', [openstax('8-1-overview-of-photosynthesis','Photosynthesis overview'), hhmi('photosynthesis','Photosynthesis animation')]),
   topic('prokaryotic', 'Prokaryotic and eukaryotic cells', /\bprokaryot|\beukaryot|\bbacteri(?:a|al) cell|\bcell theory/i, 'cells', [openstax('4-2-prokaryotic-cells','Prokaryotic cells'), openstax('4-3-eukaryotic-cells','Eukaryotic cells')]),
   topic('membrane', 'Cell membrane and transport', /\b(?:cell membrane|plasma membrane|osmosis|diffusion|membrane transport)\b/i, 'membrane', [phet('membrane-transport','Explore membrane transport'), openstax('5-2-passive-transport','Diffusion and osmosis')]),
@@ -31,7 +33,7 @@ const mathLibrary = { label: 'Maths lessons and practice', publisher: 'Khan Acad
 // A second, curriculum-based lookup covers the full local NEET Biology outline.
 // We match known public labels, never transmit the learner's own words.
 const normalizeTopic = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const curriculumLabels = [...new Set(biologyCurriculum.flatMap(ch => [ch.title, ...(ch.topics || []).map(t => t[0])]))]
+const curriculumLabels = [...new Set(biologyCurriculum.flatMap(ch => [ch.title, ...(ch.topics || cellTopics).map(t => t[0])]))]
   .filter(label => normalizeTopic(label).length >= 6)
   .sort((a,b) => b.length - a.length);
 function curriculumMatch(q, subject) {
