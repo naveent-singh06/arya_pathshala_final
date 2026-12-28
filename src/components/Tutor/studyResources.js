@@ -58,6 +58,9 @@ export function getStudyResources(question, subject = 'general') {
   };
 }
 
+// Providers sometimes omit the hyphen in the diagram fence language. Accept only these exact names.
+export function isTutorDiagramLanguage(value) { return typeof value === 'string' && /^language-arya[-_]?diagram$/i.test(value); }
+
 // Render only bounded text, never model-generated markup, URLs or styles.
 export function parseTutorDiagram(raw) {
   if (typeof raw !== 'string' || raw.length > 3500) return null;

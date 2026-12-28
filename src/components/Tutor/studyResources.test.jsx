@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import StudyExtras, { ConceptDiagram } from './StudyExtras';
-import { TOPICS, getStudyResources, parseTutorDiagram, isTrustedStudyUrl } from './studyResources';
+import { TOPICS, getStudyResources, parseTutorDiagram, isTrustedStudyUrl, isTutorDiagramLanguage } from './studyResources';
 
 jest.mock('lucide-react', () => new Proxy({ __esModule: true }, { get: (t,k) => k === '__esModule' ? true : () => null }));
 
@@ -72,4 +72,10 @@ test('optional references are subject-specific and official, not imported book d
  expect(getStudyResources('quadratic equation','general').books.some(b=>b.label.includes('Tewani'))).toBe(true);
  expect(getStudyResources('organic chemistry','chemistry').books.some(b=>b.label.includes('Chouhan'))).toBe(true);
  expect(getStudyResources('my private question').books).toEqual([]);
+});
+
+
+test('diagram renderer accepts the provider’s compact fence name without treating ordinary code as a diagram', () => {
+  for (const label of ['language-arya-diagram','language-aryadiagram','language-arya_diagram']) expect(isTutorDiagramLanguage(label)).toBe(true);
+  for (const label of ['language-json','language-javascript','language-aryadiagram-unsafe',undefined]) expect(isTutorDiagramLanguage(label)).toBe(false);
 });
