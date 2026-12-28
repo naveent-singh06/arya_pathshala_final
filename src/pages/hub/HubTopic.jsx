@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, Bookmark, ListChecks } from 'lucide-react';
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
+import BiologyTopicStudy from './BiologyTopicStudy';
 import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
 import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL } from '../../cms/cellShowcase';
@@ -224,7 +225,9 @@ export default function HubTopic() {
     || data.batches.find((b) => b.classId === topic.classId && (b.subjectIds || []).includes(subject.id));
   const qs = batch ? `?batch=${batch.id}${selectedGrade ? `&grade=${selectedGrade}` : ''}` : '';
   const { practice, dpp, pyq, quiz } = splitQuestions(full.questions);
-  const tab = TABS.some((t) => t.id === requestedTab) ? requestedTab : batch?.catalogKey === 'neet-pyq-series' ? 'pyq' : batch?.catalogKey === 'neet-practice' ? 'practice' : 'lecture';
+  const biologyStudy = topic.classId === 'neet' && /biology/i.test(subject.name);
+  const tabs = biologyStudy ? [{id:'study',label:'Study & understand'}, ...TABS] : TABS;
+  const tab = tabs.some((t) => t.id === requestedTab) ? requestedTab : batch?.catalogKey === 'neet-pyq-series' ? 'pyq' : batch?.catalogKey === 'neet-practice' ? 'practice' : biologyStudy ? 'study' : 'lecture';
   const dppCount = full.dpps.length + dpp.length + chapter.dpps.length;
   const presentationDemo = topicId === DEMO_CELL_TOPIC_ID && topic.demo === true && topic.importSource === "local-curriculum-v1";
   const subjectUrl = batch ? `/hub/${topic.classId}/${batch.id}/${subject.id}?chapter=${topic.chapterId}` : `/hub/${topic.classId}`;
@@ -247,8 +250,9 @@ export default function HubTopic() {
         <button type="button" className="ap-btn ap-btn--ghost" aria-pressed={!!p.bookmarked} disabled={!progressActions} title={progressActions ? undefined : 'Log in to save topics'} onClick={() => progressActions.setBookmarked(topicId, !p.bookmarked)}><Bookmark size={18} aria-hidden="true" /> {p.bookmarked ? 'Saved' : 'Save topic'}</button>
         {idx < flat.length - 1 ? <Link className="ap-btn ap-btn--primary" to={`/hub/topic/${flat[idx + 1].id}${qs}`}>Next topic <ChevronRight size={18} aria-hidden="true" /></Link> : <button type="button" className="ap-btn ap-btn--primary" disabled>Next topic <ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
-      <Tabs tabs={TABS.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
+      <Tabs tabs={tabs.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
+        {tab === 'study' && biologyStudy && <BiologyTopicStudy key={topicId} topic={topic} chapter={chapter} user={user} />}
         {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} presentationDemo={presentationDemo} presenterUser={presentationDemo && isAdmin ? user : null} />{(presentationDemo || (localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3')) && <LocalTrackerDemo key={topicId} presentation={presentationDemo} />}</>}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}

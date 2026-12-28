@@ -29,8 +29,8 @@ export default function HubSubject() {
   const linkedGrade = subject.chapters.find(c => c.id === params.get('chapter'))?.grade;
   const selectedGrade = Number(params.get('grade')) === 12 ? 12 : Number(params.get('grade')) === 11 ? 11 : linkedGrade || 11;
   const switchGrade = (grade) => { const next = new URLSearchParams(params); next.set('grade', String(grade)); next.delete('chapter'); setParams(next); setOpen({}); };
-  const chapterPool = hasGrades ? subject.chapters.filter(c => c.grade === selectedGrade || (!c.grade && selectedGrade === 11)) : subject.chapters;
   const needle = q.trim().toLowerCase();
+  const chapterPool = hasGrades && !needle ? subject.chapters.filter(c => c.grade === selectedGrade || (!c.grade && selectedGrade === 11)) : subject.chapters;
   const filtering = !!(needle || level);
   const chapters = chapterPool
     .map((c) => ({ ...c, shown: c.topics.filter((t) => (!needle || t.title.toLowerCase().includes(needle) || c.title.toLowerCase().includes(needle)) && (!level || difficultyLabel(t.difficulty) === level)) }))
@@ -39,7 +39,6 @@ export default function HubSubject() {
   const setAll = (value) => setOpen(Object.fromEntries(subject.chapters.map((c) => [c.id, value])));
   const sp = subjectProgress(subject, progress);
   const bp = batchProgress(batchTree, progress);
-  const qs = `?batch=${batch.id}${hasGrades ? `&grade=${selectedGrade}` : ''}`;
 
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
@@ -60,7 +59,7 @@ export default function HubSubject() {
         {[11, 12].map(grade => <button key={grade} type="button" className="ap-chip" aria-pressed={selectedGrade === grade} onClick={() => switchGrade(grade)}>Class {grade} ({subject.chapters.filter(c => c.grade === grade).length} chapters)</button>)}
       </nav>}
       <div className="ap-filters hub-filters">
-        <div className="ap-search"><Search size={16} aria-hidden="true" /><input type="search" className="ap-input" placeholder="Search topics or chapters" aria-label="Search topics or chapters" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="ap-search"><Search size={16} aria-hidden="true" /><input type="search" className="ap-input" placeholder={hasGrades ? 'Search Class 11 & 12 Biology (e.g. mitochondria)' : 'Search topics or chapters'} aria-label="Search topics or chapters" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className="ap-input" aria-label="Difficulty" value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">All difficulty levels</option>
           {DIFFICULTIES.map((d) => <option key={d}>{d}</option>)}
@@ -78,7 +77,7 @@ export default function HubSubject() {
           <section key={c.id} className="ap-card hub-chapter">
             <button type="button" className="hub-chapter__head" aria-expanded={expanded} aria-controls={`ch-${c.id}`} onClick={() => setOpen((o) => ({ ...o, [c.id]: !expanded }))}>
               <ChevronDown size={18} aria-hidden="true" className={expanded ? 'is-open' : ''} />
-              <span className="hub-chapter__title">{c.number ? `Chapter ${c.number}: ` : ''}{c.title}</span>
+              <span className="hub-chapter__title">{hasGrades && needle && c.grade ? `Class ${c.grade} · ` : ''}{c.number ? `Chapter ${c.number}: ` : ''}{c.title}</span>
               <span className="hub-chapter__count">{pr.done}/{pr.total} topics completed</span>
             </button>
             <ProgressBar percent={pr.percent} label={`${c.title} progress`} />
@@ -91,7 +90,7 @@ export default function HubSubject() {
                     const { practice, dpp, pyq } = splitQuestions(t.questions);
                     const dppCount = t.dpps.length + c.dpps.length + dpp.length;
                     const label = difficultyLabel(t.difficulty) || 'Easy';
-                    const base = `/hub/topic/${t.id}${qs}`;
+                    const base = `/hub/topic/${t.id}?batch=${batch.id}${hasGrades ? `&grade=${c.grade || selectedGrade}` : ''}`;
                     const video = t.lectures.map(l => parseYouTube(l.youtubeVideoId)).find(v => v.ok);
                     const coursePaid = data.courses.some(course => course.id === classId && course.free === false);
                     const direct = video && !coursePaid && batchCatalogType(batch, data.courses) === 'free';
