@@ -9,7 +9,7 @@ import { normalizeMath } from "./chatText";
 import { copyToClipboard } from "./clipboard";
 import styles from "./Tutor.module.css";
 import { ConceptDiagram } from "./StudyExtras";
-import { parseTutorDiagram, isTrustedStudyUrl } from "./studyResources";
+import { parseTutorDiagram, isTrustedStudyUrl, isTutorDiagramLanguage } from "./studyResources";
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
 const REHYPE_PLUGINS = [[rehypeKatex, { throwOnError: false, strict: false }]];
@@ -24,7 +24,7 @@ function textOf(node) {
 function CodeBlock({ children }) {
   const [copied, setCopied] = useState(false);
   const code = textOf(children).replace(/\n$/, "");
-  const isDiagram = React.isValidElement(children) && children.props.className === "language-arya-diagram";
+  const isDiagram = React.isValidElement(children) && isTutorDiagramLanguage(children.props.className);
   const diagram = isDiagram ? parseTutorDiagram(code) : null;
 
   const handleCopy = async () => {
