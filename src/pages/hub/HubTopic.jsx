@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, Bookmark, ListChecks } from 'lucide-react';
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
-import BiologyTopicStudy from './BiologyTopicStudy';
 import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
 import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL } from '../../cms/cellShowcase';
@@ -22,6 +21,9 @@ import { createPlaybackBus } from '../../engagement/playbackBus';
 import { auth } from '../../components/Login/firebase';
 import NotFound from '../NotFound';
 import '../../styles/hub.css';
+
+// Load the markdown renderer and notes generator only for the study tab.
+const BiologyTopicStudy = lazy(() => import('./BiologyTopicStudy'));
 
 const TABS = [
   { id: 'lecture', label: 'Video lecture' },
@@ -252,7 +254,7 @@ export default function HubTopic() {
       </div>
       <Tabs tabs={tabs.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
-        {tab === 'study' && biologyStudy && <BiologyTopicStudy key={topicId} topic={topic} chapter={chapter} user={user} />}
+        {tab === 'study' && biologyStudy && <Suspense fallback={<p role="status">Loading topic notes…</p>}><BiologyTopicStudy key={topicId} topic={topic} chapter={chapter} user={user} /></Suspense>}
         {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} presentationDemo={presentationDemo} presenterUser={presentationDemo && isAdmin ? user : null} />{(presentationDemo || (localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3')) && <LocalTrackerDemo key={topicId} presentation={presentationDemo} />}</>}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}
