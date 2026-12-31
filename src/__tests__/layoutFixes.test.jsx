@@ -50,8 +50,8 @@ test('NEET course listing reuses the approved home catalogue and does not crash 
   expect(cards.map(card => card.querySelector('h3').textContent)).toContain('Rank Booster Test Series');
   expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
 });
-test.each(['class-9','class-10'])('%s route shows three One Shot cards', (classId) => {
+test.each(['class-9','class-10'])('%s route shows four One Shot cards', (classId) => {
   const CourseListing = require('../pages/CourseListing').default;
   const { container } = render(<MemoryRouter initialEntries={[`/courses/${classId}`]}><Routes><Route path="/courses/:categoryId" element={<CourseListing />} /></Routes></MemoryRouter>);
-  expect([...container.querySelectorAll('.ap-home-batch-card h3')].map(h => h.textContent)).toEqual(['One Shot Maths','One Shot Science','One Shot English']);
+  expect([...container.querySelectorAll('.ap-home-batch-card h3')].map(h => h.textContent)).toEqual(['One Shot Maths','One Shot Science','One Shot English','One Shot Social Science']);
 });

@@ -287,7 +287,7 @@ describe('student Study Hub', () => {
   });
 });
 
-test.each([0,3])('school One Shot subject %s renders chapter rows with all six resource controls', (index) => {
+test.each([0,3,6,7])('school One Shot subject %s renders chapter rows with all six resource controls', (index) => {
   const { SCHOOL_SERIES, schoolImportGroups } = require('../../cms/schoolCurriculum');
   const series = SCHOOL_SERIES[index];
   const schoolData = { courses: [], batches: [], subjects: [], chapters: [], topics: [], lectures: [], resources: [], questions: [], dpps: [], teachers: [] };

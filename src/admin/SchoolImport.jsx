@@ -21,10 +21,10 @@ export default function SchoolImport() {
   }
   return <section className="ap-card ap-panel ap-stack">
     <h2>Publish NCERT Class 9 &amp; 10 One Shot courses</h2>
-    <p>2026–27: six batches, {count} chapter outlines, one editable One Shot slot per chapter. No teacher videos, notes or quiz answers are fabricated. Existing batches and NEET content are preserved.</p>
+    <p>2026–27: {SCHOOL_SERIES.length} batches, {count} chapter outlines, one editable One Shot slot per chapter. No teacher videos, notes or quiz answers are fabricated. Existing batches and NEET content are preserved.</p>
     <ul>{SCHOOL_SERIES.map(s => <li key={s.id}>Class {s.grade} · One Shot {s.name}: {s.chapters.length} chapters / prescribed sections ({s.book})</li>)}</ul>
     <p><a href="https://cbseacademic.nic.in/curriculum_2027.html" target="_blank" rel="noreferrer">Official CBSE 2026–27 curriculum</a></p>
-    <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /> Publish these six NCERT One Shot batch outlines.</label>
+    <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /> Publish these eight NCERT One Shot batch outlines.</label>
     <div><button className="ap-btn ap-btn--primary" type="button" disabled={!confirmed || busy || content.status !== 'ready'} onClick={publish}>{busy ? 'Publishing school courses…' : 'Publish NCERT One Shot courses'}</button></div>
     {progress && <Notice kind="info">{progress.created + progress.skipped} / {progress.total} checked. {progress.created} created; {progress.skipped} already present.</Notice>}
     {done && <Notice kind="ok">NCERT One Shot courses published successfully.</Notice>}

@@ -25,6 +25,15 @@ export const SCHOOL_SERIES = [
     'A Triumph of Surgery','The Thief’s Story','The Midnight Visitor','A Question of Trust','Footprints Without Feet','The Making of a Scientist','The Necklace','Bholi','The Book That Saved the Earth',
     ...[1,2,3,4,7,8,9,10,11].map(n => `Words and Expressions II – Unit ${n}`)
   ]),
+  group(9, 'social-science', 'Social Science', 'Understanding Society: India and Beyond, Parts I & II (NCERT)', [
+    'Understanding Social Science','Shaping of the Earth’s Surface','Atmosphere and Climate','Early Humans and Beginning of Civilisation','State and Society up to 1000 CE','Democracy','Elections','Building Blocks in Economics: The Problem of Choice','The Price Puzzle: What Drives the Market','Oceans and Life','Life on Earth','Resistance and Resilience (1000–1700 CE)','Governance and Public Policy','Managing Your Personal Finances','From Ideas to Startups'
+  ]),
+  group(10, 'social-science', 'Social Science', 'India and the Contemporary World II, Contemporary India II, Democratic Politics II, Understanding Economic Development (NCERT)', [
+    'History: The Rise of Nationalism in Europe','History: Nationalism in India','History: The Making of a Global World (board and project sections)','History: The Age of Industrialisation (periodic assessment)','History: Print Culture and the Modern World',
+    'Geography: Resources and Development','Geography: Forest and Wildlife Resources','Geography: Water Resources','Geography: Agriculture','Geography: Minerals and Energy Resources','Geography: Manufacturing Industries','Geography: Lifelines of National Economy (map work and project)',
+    'Political Science: Power-sharing','Political Science: Federalism','Political Science: Gender, Religion and Caste','Political Science: Political Parties','Political Science: Outcomes of Democracy',
+    'Economics: Development','Economics: Sectors of the Indian Economy','Economics: Money and Credit','Economics: Globalisation and the Indian Economy (board and project sections)','Economics: Consumer Rights (project work)'
+  ]),
 ];
 export const schoolBatchId = series => `${series.id}-batch`;
 export const schoolBatch = (series, order) => ({
