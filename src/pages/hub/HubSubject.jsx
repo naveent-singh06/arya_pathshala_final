@@ -13,7 +13,7 @@ import '../../styles/hub.css';
 /** Step 4: a subject's chapters as an expandable tracker (batch > subject > chapters > topics). */
 export default function HubSubject() {
   const { classId, batchId, subjectId } = useParams();
-  const { data, progress, progressActions } = useHub();
+  const { data, progress, progressActions, enrolled = [], enroll, leave, user, localPreview } = useHub();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(() => (params.get('chapter') ? { [params.get('chapter')]: true } : {}));
@@ -69,9 +69,9 @@ export default function HubSubject() {
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
       <nav className="ap-crumbs" aria-label="Breadcrumb">
-        <Link to="/hub">All courses</Link> / <Link to={`/hub/${classId}`}>{course.title}</Link> / <Link to={`/hub/${classId}/${batch.id}${hasGrades ? `?grade=${selectedGrade}` : ''}`}>{batch.name}</Link> / <span aria-current="page">{subject.name}</span>
+        <Link to="/hub">All courses</Link> / <Link to={`/hub/${classId}`}>{course.title}</Link> / {school ? <span>{batch.name}</span> : <Link to={`/hub/${classId}/${batch.id}${hasGrades ? `?grade=${selectedGrade}` : ''}`}>{batch.name}</Link>} / <span aria-current="page">{subject.name}</span>
       </nav>
-      <PageHead title={subject.name} description={subject.description || 'Open a chapter to see its topics. Each topic has its own lecture, notes, DPP and practice.'} />
+      <PageHead title={school ? batch.name : subject.name} description={subject.description || 'Open a chapter to see its topics. Each topic has its own lecture, notes, DPP and practice.'}>{school && (enrolled.includes(batch.id) ? <button type="button" className="ap-btn ap-btn--ghost" onClick={() => leave && leave(batch.id).catch(() => {})}>Enrolled. Leave batch</button> : (user || localPreview) && enroll ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => enroll(batch.id, classId).catch(() => {})}>Enroll in this batch</button> : null)}</PageHead>
       <section className="ap-card ap-panel hub-summary" aria-label="Progress">
         <div><strong>{subject.name}</strong><span className="ap-muted"> {sp.done}/{sp.total} topics</span><ProgressBar percent={sp.percent} label={`${subject.name} progress`} /></div>
         <div><strong>{batch.name}</strong><span className="ap-muted"> {bp.done}/{bp.total} topics</span><ProgressBar percent={bp.percent} label={`${batch.name} progress`} /></div>

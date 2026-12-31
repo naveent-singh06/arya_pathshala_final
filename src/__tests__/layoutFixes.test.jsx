@@ -54,4 +54,5 @@ test.each(['class-9','class-10'])('%s route shows four One Shot cards', (classId
   const CourseListing = require('../pages/CourseListing').default;
   const { container } = render(<MemoryRouter initialEntries={[`/courses/${classId}`]}><Routes><Route path="/courses/:categoryId" element={<CourseListing />} /></Routes></MemoryRouter>);
   expect([...container.querySelectorAll('.ap-home-batch-card h3')].map(h => h.textContent)).toEqual(['One Shot Maths','One Shot Science','One Shot English','One Shot Social Science']);
+  expect([...container.querySelectorAll('.ap-home-batch-card a')].every(a => a.getAttribute('href').endsWith('-subject'))).toBe(true);
 });

@@ -94,7 +94,7 @@ export default function HomeBatchCatalog({ routeCategories = false, initialClass
                 <h3>{b.name}</h3>
                 {b.description && <p className="ap-muted">{b.description}</p>}
                 <div className="ap-home-batch-meta">{b.session && <span><CalendarDays size={16} aria-hidden="true" />{b.session}</span>}{b.duration && <span><Clock size={16} aria-hidden="true" />{b.duration}</span>}</div>
-                <Link className="ap-btn ap-btn--primary ap-btn--sm" to={demo || classId !== 'neet' || b.actualBatchId ? `/hub/${classId}/${b.id}` : `/hub/neet?track=${encodeURIComponent(b.catalogKey)}`}>View details<span className="ap-sr-only">: {b.name}</span></Link>
+                <Link className="ap-btn ap-btn--primary ap-btn--sm" to={b.importSource === SCHOOL_SOURCE && b.subjectIds?.length === 1 ? `/hub/${classId}/${b.id}/${b.subjectIds[0]}` : demo || classId !== 'neet' || b.actualBatchId ? `/hub/${classId}/${b.id}` : `/hub/neet?track=${encodeURIComponent(b.catalogKey)}`}>View details<span className="ap-sr-only">: {b.name}</span></Link>
               </div>
             </article>;
           })}

@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, Clock, Users } from 'lucide-react';
 import { findCourse, buildTree, batchSubjects, batchTeachers, subjectProgress, batchProgress } from '../../cms/model';
 import { PageHead, ProgressBar, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
 import NotFound from '../NotFound';
+import { SCHOOL_SOURCE } from '../../cms/schoolCurriculum';
 import '../../styles/hub.css';
 
 /** Step 3: the batch dashboard. */
@@ -29,6 +30,7 @@ export default function HubBatch() {
     return topics.filter((t) => stamp(t.id)).sort((a, b) => stamp(b.id) - stamp(a.id)).slice(0, 5);
   }, [topics, progress]);
   if (!batch || !course) return <NotFound what="batch" />;
+  if (batch.importSource === SCHOOL_SOURCE && subjects.length === 1) return <Navigate replace to={`/hub/${classId}/${batch.id}/${subjects[0].id}`} />;
   const teachers = batchTeachers(data, batch);
   const total = batchProgress(subjects, progress);
   const joined = enrolled.includes(batch.id);

@@ -298,3 +298,14 @@ test.each([0,3,6,7])('school One Shot subject %s renders chapter rows with all s
   for(const heading of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name:heading})).toBeTruthy();
   expect(within(sheet).getAllByLabelText('Video lectures: 0')).toHaveLength(series.chapters.length);
 });
+
+test('a school One Shot batch route opens its chapter sheet directly', () => {
+  const { SCHOOL_SERIES, schoolImportGroups } = require('../../cms/schoolCurriculum');
+  const series = SCHOOL_SERIES[0];
+  const schoolData = { courses: [], batches: [], subjects: [], chapters: [], topics: [], lectures: [], resources: [], questions: [], dpps: [], teachers: [] };
+  schoolImportGroups()[0].forEach(e => schoolData[e.collection].push({id:e.id,...e.data}));
+  render(<HubContext.Provider value={{data:schoolData,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={[`/hub/${series.classId}/${series.id}-batch`]}><Routes><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
+  expect(screen.getByRole('table',{name:'One Shot chapter study sheet'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Enroll in this batch'})).toBeTruthy();
+  expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
+});
