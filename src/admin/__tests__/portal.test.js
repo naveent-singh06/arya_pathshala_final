@@ -297,6 +297,8 @@ test.each([0,3,6,7])('school One Shot subject %s renders chapter rows with all s
   expect(within(sheet).getAllByRole('row')).toHaveLength(series.chapters.length + 1);
   for(const heading of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name:heading})).toBeTruthy();
   expect(within(sheet).getAllByLabelText('Video lectures: 0')).toHaveLength(series.chapters.length);
+  expect(within(sheet).queryByRole('columnheader',{name:'Save'})).toBeNull();
+  expect(within(sheet).queryByRole('checkbox',{name:/Bookmark/})).toBeNull();
 });
 
 test('a school One Shot batch route opens its chapter sheet directly', () => {

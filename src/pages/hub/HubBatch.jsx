@@ -79,12 +79,12 @@ export default function HubBatch() {
         )}
       </section>
 
-      <section aria-label="Chapters" className="ap-card ap-panel">
+      {classId !== 'class-9' && classId !== 'class-10' && <section aria-label="Chapters" className="ap-card ap-panel">
         <h2>Chapters</h2>
         {!chapters.length ? <p className="ap-muted">No chapters published yet.</p> : (
           <ul className="ap-bullets">{chapters.map((c) => <li key={c.id}><Link to={`/hub/${classId}/${batch.id}/${c.subject.id}?chapter=${c.id}${grade ? `&grade=${grade}` : ''}`}>{c.subject.name}: {c.number ? `Chapter ${c.number}: ` : ''}{c.title}</Link></li>)}</ul>
         )}
-      </section>
+      </section>}
 
       <section aria-label="Teachers" className="ap-card ap-panel">
         <h2><Users size={18} aria-hidden="true" /> Teachers</h2>

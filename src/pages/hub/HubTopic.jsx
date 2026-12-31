@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, Bookmark, ListChecks } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, ListChecks } from 'lucide-react';
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
 import QuizCards from './QuizCards';
@@ -251,7 +251,6 @@ export default function HubTopic() {
       <div className="ap-navrow">
         {idx > 0 ? <Link className="ap-btn ap-btn--ghost" to={`/hub/topic/${flat[idx - 1].id}${qs}`}><ChevronLeft size={18} aria-hidden="true" /> Previous topic</Link> : <button type="button" className="ap-btn ap-btn--ghost" disabled><ChevronLeft size={18} aria-hidden="true" /> Previous topic</button>}
         <button type="button" className={`ap-btn ${p.completed ? 'ap-btn--ghost' : 'ap-btn--accent'}`} aria-pressed={!!p.completed} disabled={!progressActions} title={progressActions ? undefined : 'Log in to track progress'} onClick={() => progressActions.setCompleted(topicId, !p.completed)}><CheckCircle2 size={18} aria-hidden="true" /> {p.completed ? 'Completed. Undo' : 'Mark as completed'}</button>
-        <button type="button" className="ap-btn ap-btn--ghost" aria-pressed={!!p.bookmarked} disabled={!progressActions} title={progressActions ? undefined : 'Log in to save topics'} onClick={() => progressActions.setBookmarked(topicId, !p.bookmarked)}><Bookmark size={18} aria-hidden="true" /> {p.bookmarked ? 'Saved' : 'Save topic'}</button>
         {idx < flat.length - 1 ? <Link className="ap-btn ap-btn--primary" to={`/hub/topic/${flat[idx + 1].id}${qs}`}>Next topic <ChevronRight size={18} aria-hidden="true" /></Link> : <button type="button" className="ap-btn ap-btn--primary" disabled>Next topic <ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
       <Tabs tabs={tabs.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />

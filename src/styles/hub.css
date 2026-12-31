@@ -121,7 +121,7 @@
 .hub-sheet-ai { color: var(--ap-brand) !important; border: 1px solid var(--ap-brand); }
 .hub-sheet-action { padding-inline: 8px; font-weight: 600; line-height: 1.25; }
 .hub-sheet .hub-sheet-action svg { flex: 0 0 auto; }
-.hub-sheet { min-width: 820px; }
+.hub-sheet { min-width: 755px; }
 .hub-sheet thead th:nth-child(n+3), .hub-sheet tbody td:nth-child(n+3) { text-align: center; }
 .hub-sheet-action { min-width: 36px; height: 34px; justify-content: center; padding: 6px; }
 .hub-sheet-action .hub-youtube-logo { margin-inline: 1px; }

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bookmark, ChevronDown, ClipboardList, FileText, HelpCircle, PlayCircle, Search, MessageCircleQuestion, NotebookPen } from 'lucide-react';
+import { ChevronDown, ClipboardList, FileText, HelpCircle, PlayCircle, Search, MessageCircleQuestion, NotebookPen } from 'lucide-react';
 import { findCourse, buildTree, chapterProgress, subjectProgress, batchProgress, splitQuestions } from '../../cms/model';
 import { PageHead, ProgressBar, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
@@ -41,7 +41,7 @@ export default function HubSubject() {
   const bp = batchProgress(batchTree, progress);
 
   const school = batch.importSource === SCHOOL_SOURCE;
-  const sheetHeader = school => (<thead><tr><th scope="col">Done</th><th scope="col">{school ? 'Chapter' : 'Topic / Subtopic'}</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th><th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th><th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th><th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th><th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th><th scope="col"><span className="hub-col-label"><Bookmark size={15} aria-hidden="true" />Save</span></th></tr></thead>);
+  const sheetHeader = school => (<thead><tr><th scope="col">Done</th><th scope="col">{school ? 'Chapter' : 'Topic / Subtopic'}</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th><th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th><th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th><th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th><th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th></tr></thead>);
   const topicRow = (c, t, school) => {
                     const p = progress[t.id] || {};
                     const { practice, dpp, pyq } = splitQuestions(t.questions);
@@ -62,7 +62,6 @@ export default function HubSubject() {
                       <td><Link className="hub-sheet-action hub-sheet-notes" to={`${base}&tab=notes`}><FileText size={17} aria-hidden="true" /><span className="ap-sr-only">PDF notes</span></Link></td>
                       <td><Link className="hub-sheet-action hub-sheet-personal" to={`${base}&tab=mine`}><NotebookPen size={17} aria-hidden="true" /><span className="ap-sr-only">Edit note</span></Link></td>
                       <td><Link className="hub-sheet-action hub-sheet-ai" to={tutorLink}><MessageCircleQuestion size={17} aria-hidden="true" /><span className="ap-sr-only">Try with AI Tutor</span></Link></td>
-                      <td><button type="button" className={`hub-ico hub-bookmark ${p.bookmarked ? 'is-on' : ''}`} aria-pressed={!!p.bookmarked} aria-label={`Bookmark ${t.title}`} disabled={!progressActions} onClick={() => progressActions.setBookmarked(t.id, !p.bookmarked).catch(() => {})}><Bookmark size={18} /></button></td>
                     </tr>;
 
   };
