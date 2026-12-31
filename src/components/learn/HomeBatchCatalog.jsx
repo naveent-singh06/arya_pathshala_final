@@ -11,6 +11,7 @@ import { db } from '../Login/firebase';
 import useAuthUser from '../Login/useAuthUser';
 import { loadPublishedBatchCatalog } from '../../cms/store';
 import CategorySwitcher from './CategorySwitcher';
+import { SCHOOL_SERIES, SCHOOL_SOURCE, schoolBatch } from '../../cms/schoolCurriculum';
 import { DemoNote, EmptyState } from './shared';
 
 const demoBatches = COURSES.map((course, order) => ({
@@ -21,12 +22,12 @@ const demoBatches = COURSES.map((course, order) => ({
 const emptyCatalog = { batches: [], courses: [] };
 const filters = [{ value: 'free', label: 'Free' }, { value: 'paid', label: 'Paid' }];
 
-export default function HomeBatchCatalog({ routeCategories = false }) {
+export default function HomeBatchCatalog({ routeCategories = false, initialClassId = 'neet' }) {
   const user = useAuthUser();
   const demo = canUseLocalPreview(!!db, typeof window !== 'undefined' ? window.location.hostname : '');
   const carouselRef = useRef(null);
   const scrollCards = (direction) => carouselRef.current?.scrollBy({ left: direction * 280, behavior: 'smooth' });
-  const [classId, setClassId] = useState('neet');
+  const [classId, setClassId] = useState(initialClassId);
   const [selectedTypes, setSelectedTypes] = useState(['free', 'paid']);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftTypes, setDraftTypes] = useState(['free', 'paid']);
@@ -51,7 +52,15 @@ export default function HomeBatchCatalog({ routeCategories = false }) {
     const published = catalog.batches.find(b => b.classId === 'neet' && b.status === 'published' && b.catalogKey === card.catalogKey);
     return { ...card, id: published?.id || card.catalogKey, ...(published ? { actualBatchId: published.id } : {}), demo: false };
   });
-  const source = demo ? demoBatches : [...liveCards, ...catalog.batches.filter(b => b.classId !== 'neet' && !b.demo)];
+  // School cards use the same reviewed catalogue on both homepage and course pages.
+  // Once imported, display the real, editable batch metadata; never fake lectures or enrollments.
+  const schoolCards = SCHOOL_SERIES.map((series, order) => {
+    const fallback = schoolBatch(series, order);
+    const published = catalog.batches.find(b => b.id === fallback.id && b.status === 'published');
+    return published ? { ...fallback, ...published } : (!demo && user && status === 'ready' ? null : fallback);
+  }).filter(Boolean);
+  const schoolIds = new Set(schoolCards.map(b => b.id));
+  const source = demo ? [...demoBatches, ...schoolCards] : [...liveCards, ...schoolCards, ...catalog.batches.filter(b => b.classId !== 'neet' && !b.demo && b.importSource !== SCHOOL_SOURCE && !schoolIds.has(b.id))];
   const batches = source.filter(b => isVisibleNEETTrack(b.catalogKey) && (b.catalogType === 'pending' ? b.classId === classId && selectedTypes.length === 2 : selectedTypes.some(type => matchesBatchCatalog(b, classId, type, catalog.courses)))).sort(byOrder);
   return (
     <section id="home-batches" className="ap-container ap-home-category-section" aria-labelledby="cats">
@@ -71,8 +80,8 @@ export default function HomeBatchCatalog({ routeCategories = false }) {
       </div>
       {batches.length > 1 && <div className="ap-home-batch-arrows" aria-label="Scroll batches"><button type="button" className="ap-iconbtn" aria-label="Previous batches" onClick={() => scrollCards(-1)}><ChevronLeft size={20} aria-hidden="true" /></button><button type="button" className="ap-iconbtn" aria-label="Next batches" onClick={() => scrollCards(1)}><ChevronRight size={20} aria-hidden="true" /></button></div>}
       {demo && <DemoNote>Local demo batches for testing layout and Free/Paid filters only. Real published batches and prices are not configured here.</DemoNote>}
-      {!demo && status === 'loading' && classId !== 'neet' ? <p role="status">Loading batches...</p>
-        : !demo && status === 'error' && classId !== 'neet' ? <EmptyState title="Batches could not load">Please try again shortly.</EmptyState>
+      {!demo && status === 'loading' && !['neet', 'class-9', 'class-10'].includes(classId) ? <p role="status">Loading batches...</p>
+        : !demo && status === 'error' && !['neet', 'class-9', 'class-10'].includes(classId) ? <EmptyState title="Batches could not load">Please try again shortly.</EmptyState>
         : !batches.length ? <EmptyState title="No matching batches yet">Published batches will appear here once your teachers add them.</EmptyState>
         : <div className="ap-home-batches" ref={carouselRef} aria-live="polite">
           {batches.map(b => {

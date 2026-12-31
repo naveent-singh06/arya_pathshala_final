@@ -286,3 +286,15 @@ describe('student Study Hub', () => {
     expect(screen.queryByText('Euclid Lemma')).toBeNull();
   });
 });
+
+test.each([0,3])('school One Shot subject %s renders chapter rows with all six resource controls', (index) => {
+  const { SCHOOL_SERIES, schoolImportGroups } = require('../../cms/schoolCurriculum');
+  const series = SCHOOL_SERIES[index];
+  const schoolData = { courses: [], batches: [], subjects: [], chapters: [], topics: [], lectures: [], resources: [], questions: [], dpps: [], teachers: [] };
+  schoolImportGroups()[index].forEach(e => schoolData[e.collection].push({ id: e.id, ...e.data }));
+  render(<HubContext.Provider value={{data:schoolData,progress:{},progressActions:null}}><MemoryRouter initialEntries={[`/hub/${series.classId}/${series.id}-batch/${series.id}-subject`]}><Routes><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
+  const sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
+  expect(within(sheet).getAllByRole('row')).toHaveLength(series.chapters.length + 1);
+  for(const heading of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name:heading})).toBeTruthy();
+  expect(within(sheet).getAllByLabelText('Video lectures: 0')).toHaveLength(series.chapters.length);
+});

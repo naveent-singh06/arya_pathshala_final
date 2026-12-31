@@ -7,6 +7,7 @@ import { useHub } from './HubContext';
 import { parseYouTube, youTubeWatchUrl } from '../../cms/youtube';
 import { batchCatalogType } from '../../cms/batchCatalog';
 import NotFound from '../NotFound';
+import { SCHOOL_SOURCE } from '../../cms/schoolCurriculum';
 import '../../styles/hub.css';
 
 /** Step 4: a subject's chapters as an expandable tracker (batch > subject > chapters > topics). */
@@ -34,11 +35,37 @@ export default function HubSubject() {
   const chapters = chapterPool
     .map((c) => ({ ...c, shown: c.topics.filter((t) => (!needle || t.title.toLowerCase().includes(needle) || c.title.toLowerCase().includes(needle))) }))
     .filter((c) => c.shown.length || !needle);
-  const isOpen = (c, i) => (filtering ? true : open[c.id] !== undefined ? open[c.id] : i === 0);
+  const isOpen = (c, i) => (filtering ? true : open[c.id] !== undefined ? open[c.id] : batch.importSource === SCHOOL_SOURCE || i === 0);
   const setAll = (value) => setOpen(Object.fromEntries(subject.chapters.map((c) => [c.id, value])));
   const sp = subjectProgress(subject, progress);
   const bp = batchProgress(batchTree, progress);
 
+  const school = batch.importSource === SCHOOL_SOURCE;
+  const sheetHeader = school => (<thead><tr><th scope="col">Done</th><th scope="col">{school ? 'Chapter' : 'Topic / Subtopic'}</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th><th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th><th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th><th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th><th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th><th scope="col"><span className="hub-col-label"><Bookmark size={15} aria-hidden="true" />Save</span></th></tr></thead>);
+  const topicRow = (c, t, school) => {
+                    const p = progress[t.id] || {};
+                    const { practice, dpp, pyq } = splitQuestions(t.questions);
+                    const dppCount = t.dpps.length + c.dpps.length + dpp.length;
+                    const base = `/hub/topic/${t.id}?batch=${batch.id}${hasGrades ? `&grade=${c.grade || selectedGrade}` : ''}`;
+                    const video = t.lectures.map(l => parseYouTube(l.youtubeVideoId)).find(v => v.ok);
+                    const coursePaid = data.courses.some(course => course.id === classId && course.free === false);
+                    const direct = video && !coursePaid && batchCatalogType(batch, data.courses) === 'free';
+                    const isPyq = batch.catalogKey === 'neet-pyq-series';
+                    const practiceCount = isPyq ? pyq.length : practice.length;
+                    const tutorLink = `/tutor?topic=${encodeURIComponent(t.title)}&subject=${encodeURIComponent(subject.name)}&level=${encodeURIComponent(course.title)}`;
+                    return <tr key={t.id}>
+                      <td><button type="button" role="checkbox" aria-checked={!!p.completed} aria-label={`Mark ${t.title} complete`} disabled={!progressActions} className={`hub-check ${p.completed ? 'is-on' : ''}`} onClick={() => progressActions.setCompleted(t.id, !p.completed).catch(() => {})} /></td>
+                      <th scope="row"><Link className="hub-topic__name" to={base}>{school ? `Chapter ${c.number}: ${c.title}` : t.title}</Link></th>
+                      <td>{direct ? <a className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} href={youTubeWatchUrl(video.id)} target="_blank" rel="noopener noreferrer"><span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span><span className="ap-sr-only">YouTube</span></a> : <Link className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} to={`${base}&tab=lecture`} title={video ? 'Open lecture without bypassing access controls' : 'Video coming soon'}>{video ? <PlayCircle size={17} aria-hidden="true" /> : <span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span>} <span className="ap-sr-only">{video ? 'Watch' : 'YouTube'}</span>{!video && <span className="hub-pending-dot" aria-label="Not published" title="Video not published yet" />}</Link>}</td>
+                      <td><Link className="hub-sheet-action hub-sheet-practice" to={`${base}&tab=${isPyq ? 'pyq' : 'practice'}`}><HelpCircle size={17} aria-hidden="true" /><span className="ap-sr-only">{isPyq ? 'PYQ' : 'Quiz'}{practiceCount ? ` (${practiceCount})` : ''}</span></Link></td>
+                      <td><Link className="hub-sheet-action hub-sheet-dpp" aria-label={`DPP: ${dppCount}`} to={`${base}&tab=dpp`}><ClipboardList size={17} aria-hidden="true" /><span className="ap-sr-only">DPP{dppCount ? ` (${dppCount})` : ''}</span></Link></td>
+                      <td><Link className="hub-sheet-action hub-sheet-notes" to={`${base}&tab=notes`}><FileText size={17} aria-hidden="true" /><span className="ap-sr-only">PDF notes</span></Link></td>
+                      <td><Link className="hub-sheet-action hub-sheet-personal" to={`${base}&tab=mine`}><NotebookPen size={17} aria-hidden="true" /><span className="ap-sr-only">Edit note</span></Link></td>
+                      <td><Link className="hub-sheet-action hub-sheet-ai" to={tutorLink}><MessageCircleQuestion size={17} aria-hidden="true" /><span className="ap-sr-only">Try with AI Tutor</span></Link></td>
+                      <td><button type="button" className={`hub-ico hub-bookmark ${p.bookmarked ? 'is-on' : ''}`} aria-pressed={!!p.bookmarked} aria-label={`Bookmark ${t.title}`} disabled={!progressActions} onClick={() => progressActions.setBookmarked(t.id, !p.bookmarked).catch(() => {})}><Bookmark size={18} /></button></td>
+                    </tr>;
+
+  };
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
       <nav className="ap-crumbs" aria-label="Breadcrumb">
@@ -59,12 +86,14 @@ export default function HubSubject() {
       </nav>}
       <div className="ap-filters hub-filters">
         <div className="ap-search"><Search size={16} aria-hidden="true" /><input type="search" className="ap-input" placeholder={hasGrades ? 'Search Class 11 & 12 Biology (e.g. mitochondria)' : 'Search topics or chapters'} aria-label="Search topics or chapters" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" onClick={() => setAll(true)}>Expand all</button>
-        <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" onClick={() => setAll(false)}>Collapse all</button>
+        {!school && <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" onClick={() => setAll(true)}>Expand all</button>}
+        {!school && <button type="button" className="ap-btn ap-btn--ghost ap-btn--sm" onClick={() => setAll(false)}>Collapse all</button>}
       </div>
 
       {!chapters.length ? (
         <EmptyState title={filtering ? 'No topics match your search' : 'No chapters yet'}>{filtering ? 'Try a different word.' : `${subject.name} chapters are coming soon.`}</EmptyState>
+      ) : school ? (
+        <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" aria-label="One Shot chapter study sheet">{sheetHeader(true)}<tbody>{chapters.flatMap(c => c.shown.map(t => topicRow(c, t, true)))}</tbody></table></div></section>
       ) : chapters.map((c, i) => {
         const pr = chapterProgress(c, progress);
         const expanded = isOpen(c, i);
@@ -79,30 +108,8 @@ export default function HubSubject() {
             {expanded && (
               <div id={`ch-${c.id}`} className="hub-sheet-scroll">
                 {c.shown.length ? <table className="hub-sheet" aria-label={`${c.title} topic study sheet`}>
-                  <thead><tr><th scope="col">Done</th><th scope="col">Topic / Subtopic</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th><th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th><th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th><th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th><th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th><th scope="col"><span className="hub-col-label"><Bookmark size={15} aria-hidden="true" />Save</span></th></tr></thead>
-                  <tbody>{c.shown.map((t) => {
-                    const p = progress[t.id] || {};
-                    const { practice, dpp, pyq } = splitQuestions(t.questions);
-                    const dppCount = t.dpps.length + c.dpps.length + dpp.length;
-                    const base = `/hub/topic/${t.id}?batch=${batch.id}${hasGrades ? `&grade=${c.grade || selectedGrade}` : ''}`;
-                    const video = t.lectures.map(l => parseYouTube(l.youtubeVideoId)).find(v => v.ok);
-                    const coursePaid = data.courses.some(course => course.id === classId && course.free === false);
-                    const direct = video && !coursePaid && batchCatalogType(batch, data.courses) === 'free';
-                    const isPyq = batch.catalogKey === 'neet-pyq-series';
-                    const practiceCount = isPyq ? pyq.length : practice.length;
-                    const tutorLink = `/tutor?topic=${encodeURIComponent(t.title)}&subject=${encodeURIComponent(subject.name)}&level=${encodeURIComponent(course.title)}`;
-                    return <tr key={t.id}>
-                      <td><button type="button" role="checkbox" aria-checked={!!p.completed} aria-label={`Mark ${t.title} complete`} disabled={!progressActions} className={`hub-check ${p.completed ? 'is-on' : ''}`} onClick={() => progressActions.setCompleted(t.id, !p.completed).catch(() => {})} /></td>
-                      <th scope="row"><Link className="hub-topic__name" to={base}>{t.title}</Link></th>
-                      <td>{direct ? <a className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} href={youTubeWatchUrl(video.id)} target="_blank" rel="noopener noreferrer"><span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span><span className="ap-sr-only">YouTube</span></a> : <Link className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} to={`${base}&tab=lecture`} title={video ? 'Open lecture without bypassing access controls' : 'Video coming soon'}>{video ? <PlayCircle size={17} aria-hidden="true" /> : <span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span>} <span className="ap-sr-only">{video ? 'Watch' : 'YouTube'}</span>{!video && <span className="hub-pending-dot" aria-label="Not published" title="Video not published yet" />}</Link>}</td>
-                      <td><Link className="hub-sheet-action hub-sheet-practice" to={`${base}&tab=${isPyq ? 'pyq' : 'practice'}`}><HelpCircle size={17} aria-hidden="true" /><span className="ap-sr-only">{isPyq ? 'PYQ' : 'Quiz'}{practiceCount ? ` (${practiceCount})` : ''}</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-dpp" aria-label={`DPP: ${dppCount}`} to={`${base}&tab=dpp`}><ClipboardList size={17} aria-hidden="true" /><span className="ap-sr-only">DPP{dppCount ? ` (${dppCount})` : ''}</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-notes" to={`${base}&tab=notes`}><FileText size={17} aria-hidden="true" /><span className="ap-sr-only">PDF notes</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-personal" to={`${base}&tab=mine`}><NotebookPen size={17} aria-hidden="true" /><span className="ap-sr-only">Edit note</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-ai" to={tutorLink}><MessageCircleQuestion size={17} aria-hidden="true" /><span className="ap-sr-only">Try with AI Tutor</span></Link></td>
-                      <td><button type="button" className={`hub-ico hub-bookmark ${p.bookmarked ? 'is-on' : ''}`} aria-pressed={!!p.bookmarked} aria-label={`Bookmark ${t.title}`} disabled={!progressActions} onClick={() => progressActions.setBookmarked(t.id, !p.bookmarked).catch(() => {})}><Bookmark size={18} /></button></td>
-                    </tr>;
-                  })}</tbody>
+                  {sheetHeader(false)}
+                  <tbody>{c.shown.map(t => topicRow(c, t, false))}</tbody>
                 </table> : <p className="ap-muted hub-empty">Topics are coming soon.</p>}
               </div>
             )}

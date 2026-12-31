@@ -25,9 +25,9 @@ export default function CourseListing() {
   if (!categoryId) return <Navigate to="/courses/neet" replace />;
   if (!category) return <NotFound what="class or exam" />;
 
-  if (category.id === 'neet') return (
+  if (['neet', 'class-9', 'class-10'].includes(category.id)) return (
     <ClassroomBackground className="ap-scope ap-listing">
-      <HomeBatchCatalog routeCategories />
+      <HomeBatchCatalog key={category.id} routeCategories initialClassId={category.id} />
       <SiteFooter />
     </ClassroomBackground>
   );

@@ -4,6 +4,7 @@ import { COURSES } from '../data/courses';
 import CELL_TOPICS from '../data/cellTopics.json';
 import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
 import { COLLECTIONS } from './model';
+import { schoolImportGroups } from './schoolCurriculum';
 
 export function canUseLocalPreview(hasDatabase, hostname) {
   return process.env.NODE_ENV === 'development' && !hasDatabase &&
@@ -60,6 +61,7 @@ export function buildLocalPreview({ forLegacyImport = false } = {}) {
     data.batches.push({ id, classId: course.categoryId, name: forLegacyImport && course.id === 'neet-topic-wise' ? 'NEET Topic-wise' : course.title, description: course.description, duration: course.duration,
       subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id, ...(!forLegacyImport && course.coverUrl ? { coverUrl: course.coverUrl } : {}), ...(!forLegacyImport && course.access ? { catalogType: course.access } : {}), ...(!forLegacyImport && course.newSeries ? { newSeries: true } : {}) });
   }
+  if (!forLegacyImport) schoolImportGroups().flat().forEach(entry => data[entry.collection].push({ id: entry.id, ...entry.data }));
   return data;
 }
 
