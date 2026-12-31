@@ -128,7 +128,7 @@
 .ap-footer a { color: #c5d3ee; text-decoration: none; }
 .ap-footer a:hover { color: #fff; text-decoration: underline; }
 .ap-footer p { margin-top: 10px; }
-@media (min-width: 800px) { .ap-footer__grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; } }
+@media (min-width: 800px) { .ap-footer__grid { grid-template-columns: 1.4fr 1fr; } }
 
 /* ---------- Learning layout ---------- */
 .ap-learn { display: flex; min-height: 100vh; }
@@ -352,7 +352,7 @@
 .ap-home-batches .ap-home-batch-card { flex: 0 0 min(76vw, 252px); min-width: 0; scroll-snap-align: start; }
 .ap-home-batch-arrows { display: flex; justify-content: flex-end; gap: 6px; margin: -6px 0 10px; }
 .ap-home-batch-arrows .ap-iconbtn { width: 36px; height: 36px; border-radius: 50%; }
-.ap-home-batches .ap-home-batch-cover { height: 100px; }
+.ap-home-batches .ap-home-batch-cover { height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
 .ap-home-batches .ap-home-batch-body { gap: 7px; padding: 12px; }
 .ap-home-batches .ap-home-batch-body h3 { font-size: 1.02rem; line-height: 1.25; }
 .ap-home-batches .ap-home-batch-body p { font-size: .85rem; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -375,8 +375,33 @@
 .ap-home .ap-hero__text h1 { font-size: clamp(1.65rem, 3.4vw, 2.7rem); line-height: 1.12; }
 .ap-home .ap-hero__text p { font-size: clamp(.88rem, 1.6vw, 1rem); line-height: 1.5; }
 .ap-home .ap-hero__photo { min-width: 0; }
-.ap-home .ap-hero__photo img { border-radius: 18px; }
-@media (min-width: 540px) { .ap-home .ap-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 30px; } }
+.ap-home .ap-hero__photo img { border-radius: 18px; border: 3px solid #fff1cc; filter: none; box-shadow: 0 14px 36px rgba(179, 97, 18, .18), 0 0 0 1px rgba(245, 183, 70, .3); }
+@media (min-width: 540px) { .ap-home .ap-hero__grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); padding-block: 30px; } }
 @media (min-width: 540px) and (max-width: 780px) { .ap-home .ap-hero__text .ap-row { gap: 6px; } .ap-home .ap-hero__text .ap-btn { font-size: .8rem; padding-inline: 10px; min-height: 38px; } }
 .ap-neet-grade-selector { display: flex; gap: 9px; align-items: center; margin-top: 13px; }
 .ap-neet-grade-selector .ap-chip { min-width: 100px; justify-content: center; }
+
+/* Highlight NEET in the category selector. */
+.ap-category-tile__icon--neet { width: 58px; height: 58px; border-radius: 16px; }
+
+/* Keep horizontal overflow confined to the course and teacher carousels. */
+.ap-home { max-width: 100%; overflow-x: clip; }
+.ap-home-category-section, .ap-home-batches, .ap-home-teachers { position: relative; max-width: 100%; min-width: 0; }
+.ap-home-batch-card, .ap-home-teachercard { position: relative; }
+
+.ap-footer-contact-row { display: inline-flex; align-items: center; gap: 9px; color: #c5d3ee; }
+.ap-footer-contact-row svg { flex-shrink: 0; }
+.ap-footer-instagram-icon { width: 19px; height: 19px; display: inline-grid; place-items: center; border-radius: 5px; background: linear-gradient(145deg,#6b35d5,#e1306c 52%,#fcb045); color: white; flex-shrink: 0; }
+
+.ap-home .ap-home-tutor-section { padding-block: 12px; }
+.ap-home .ap-home-tutor-section .ap-cta { padding: 14px 18px; gap: 8px 16px; }
+.ap-home .ap-home-tutor-section .ap-cta h2 { font-size: 1.15rem; }
+.ap-home .ap-home-tutor-section .ap-cta p { margin-top: 3px; font-size: .88rem; line-height: 1.35; max-width: 76ch; }
+.ap-home .ap-home-tutor-section .ap-btn { min-height: 32px; font-size: .82rem; padding: 6px 12px; }
+
+.ap-home .ap-home-tutor-section .ap-cta { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(120deg,#e7f5ff 0%,#b9ddff 52%,#83bdf4 100%); color: #183b63; border: 1px solid #9bc9ef; }
+.ap-home .ap-home-tutor-section .ap-cta h2 { color: #10345a; }
+.ap-tutor-copy { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; min-width: 0; }
+.ap-tutor-brand { width: 48px; height: 48px; object-fit: contain; flex: 0 0 auto; }
+.ap-tutor-watermark { position: absolute; right: 8%; top: 50%; transform: translateY(-50%); font-size: clamp(1.8rem,5vw,4rem); font-weight: 800; line-height: 1; letter-spacing: .05em; white-space: nowrap; color: #2364a0; opacity: .10; filter: blur(.5px); pointer-events: none; z-index: -1; }
+.ap-home .ap-home-tutor-section .ap-btn { position: relative; z-index: 1; background: #164d85; color: white; border-color: #164d85; }

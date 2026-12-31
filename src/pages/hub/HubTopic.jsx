@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, Bookmark, ListChecks } from 'lucide-react';
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
+import QuizCards from './QuizCards';
 import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
 import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL } from '../../cms/cellShowcase';
@@ -29,7 +30,7 @@ const TABS = [
   { id: 'lecture', label: 'Video lecture' },
   { id: 'notes', label: 'Notes, revision & quiz' },
   { id: 'dpp', label: 'DPP' },
-  { id: 'practice', label: 'Practice' },
+  { id: 'practice', label: 'Quiz' },
   { id: 'pyq', label: 'PYQ' },
   { id: 'quiz', label: 'Topic quiz' },
   { id: 'mine', label: 'My notes' },
@@ -105,6 +106,7 @@ function Notes({ resources }) {
 
 function Practice({ questions, onAttempt, attempts, last, set }) {
   if (!questions.length) return <EmptyState title="Questions coming soon">{set === 'dpp' ? 'Question-based DPP' : 'Practice questions'} for this topic have not been published yet.</EmptyState>;
+  if (set === 'practice') return <QuizCards questions={questions} onFinish={onAttempt} />;
   return <QuestionRunner key={set} idPrefix={set} questions={questions} attempts={attempts} last={last} onFinish={onAttempt} />;
 }
 

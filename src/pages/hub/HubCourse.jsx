@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock } from 'lucide-react';
 import { findCourse, byOrder, batchSubjects } from '../../cms/model';
-import { batchesForTrack, trackFor, NEET_TRACKS } from '../../cms/catalogTracks';
+import { batchesForTrack, trackFor, visibleNEETTracks, isVisibleNEETTrack } from '../../cms/catalogTracks';
 import { PageHead, EmptyState } from '../../components/learn/shared';
 import { useHub } from './HubContext';
 import NotFound from '../NotFound';
@@ -12,11 +12,11 @@ import '../../styles/hub.css';
 export default function HubCourse() {
   const { classId } = useParams();
   const [query] = useSearchParams();
-  const selected = classId === 'neet' ? trackFor(query.get('track')) : null;
+  const selected = classId === 'neet' && isVisibleNEETTrack(query.get('track')) ? trackFor(query.get('track')) : null;
   const { data, enrolled, enroll, user, isAdmin, localPreview } = useHub();
   const course = findCourse(data, classId);
   if (!course) return <NotFound what="course" />;
-  const batches = batchesForTrack(data.batches, classId, selected && selected.value).sort(byOrder);
+  const batches = batchesForTrack(data.batches, classId, selected && selected.value).filter(b => isVisibleNEETTrack(b.catalogKey)).sort(byOrder);
   if (selected && batches.length === 1) return <Navigate replace to={`/hub/${classId}/${batches[0].id}`} />;
   return (
     <div className="ap-stack" style={{ gap: 16 }}>
@@ -25,7 +25,7 @@ export default function HubCourse() {
       {classId === 'neet' && (
         <nav className="ap-row ap-row--wrap" aria-label="NEET learning tracks">
           <Link className="ap-btn ap-btn--ghost ap-btn--sm" to="/hub/neet">All NEET batches</Link>
-          {NEET_TRACKS.map((track) => <Link key={track.value} className={`ap-btn ap-btn--sm ${selected && selected.value === track.value ? 'ap-btn--primary' : 'ap-btn--ghost'}`} to={`/hub/neet?track=${track.value}`}>{track.label}</Link>)}
+          {visibleNEETTracks.map((track) => <Link key={track.value} className={`ap-btn ap-btn--sm ${selected && selected.value === track.value ? 'ap-btn--primary' : 'ap-btn--ghost'}`} to={`/hub/neet?track=${track.value}`}>{track.label}</Link>)}
         </nav>
       )}
       {!batches.length ? (

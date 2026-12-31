@@ -25,3 +25,18 @@ test('Testimonials section uses border-box so it cannot overflow the viewport', 
   const block = css.match(/\.testimonialSection\s*\{[^}]*\}/)[0];
   expect(block).toMatch(/box-sizing:\s*border-box/);
 });
+
+
+test('public homepage shows the six approved NEET covers without demo batch routes', () => {
+  const { container } = render(<MemoryRouter><Home /></MemoryRouter>);
+  const cards = [...container.querySelectorAll('.ap-home-batch-card')];
+  expect(cards).toHaveLength(6);
+  expect(cards.map(card => card.querySelector('h3').textContent)).toEqual([
+    '360/360 Course (Topic-wise)', 'ONE SHOT SERIES', 'Fasttrack Revision Course',
+    'Most Expected Questions (Chapter-wise)', 'Chapter-wise Test Series', 'Rank Booster Test Series',
+  ]);
+  expect(cards.every(card => card.querySelector('img.ap-home-batch-cover'))).toBe(true);
+  expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
+  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Free')).toHaveLength(3);
+  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(3);
+});

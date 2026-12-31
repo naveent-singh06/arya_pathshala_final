@@ -1,5 +1,5 @@
 import { buildLocalPreview, canUseLocalPreview } from '../localPreview';
-import { batchesForTrack, NEET_TRACKS, courseLearningPath } from '../catalogTracks';
+import { batchesForTrack, NEET_TRACKS, NEW_NEET_SERIES, courseLearningPath } from '../catalogTracks';
 import { splitQuestions, buildTree } from '../model';
 import { MANAGERS } from '../../admin/configs';
 
@@ -8,11 +8,11 @@ test('each NEET track resolves to its own local Biology-only batch', () => {
   const ids = NEET_TRACKS.map((t) => {
     const matches = batchesForTrack(data.batches, 'neet', t.value);
     expect(matches).toHaveLength(1);
-    expect(matches[0].subjectIds).toEqual([`preview-${t.value}-biology`]);
+    expect(matches[0].subjectIds).toEqual(NEW_NEET_SERIES.some(series => series.value === t.value) ? [] : [`preview-${t.value}-biology`]);
     expect(courseLearningPath({ categoryId: 'neet', id: t.value })).toBe('/hub/neet?track=' + t.value);
     return matches[0].id;
   });
-  expect(new Set(ids).size).toBe(3);
+  expect(new Set(ids).size).toBe(NEET_TRACKS.length);
   expect(data.lectures.map(l => l.youtubeVideoId)).toEqual(['Hh_hNQIMCp0']);
   expect(data.lectures[0].topicId).toMatch(/^preview-neet-topic-wise-biology-/);
   expect(data.resources).toEqual([]);

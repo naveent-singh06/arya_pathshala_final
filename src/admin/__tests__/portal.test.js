@@ -269,13 +269,13 @@ describe('student Study Hub', () => {
     expect(open.getAttribute('rel')).toContain('noopener');
     fireEvent.click(screen.getByRole('tab', { name: /^dpp/i }));
     expect(screen.getByText('DPP 1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /practice/i }));
-    fireEvent.click(screen.getByLabelText(/B\. 4/));
-    expect(screen.queryByText(/Basic sum/)).toBeNull(); // the explanation only shows after Check
-    fireEvent.click(screen.getByRole('button', { name: /check answer/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Quiz/i }));
+    fireEvent.click(screen.getByLabelText(/B\)\s*4/));
+    expect(screen.getByText('Correct answer!')).toBeTruthy();
+    expect(screen.queryByText(/Basic sum/)).toBeNull(); // explanation is optional after immediate feedback
+    fireEvent.click(screen.getByRole('button', { name: /view explanation/i }));
     expect(screen.getByText(/Basic sum/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /finish and see result/i }));
-    expect(screen.getByText(/You scored 1 out of 1/)).toBeTruthy();
+    expect(screen.getByText(/Your result: 1 out of 1/)).toBeTruthy();
   });
   test('a topic that is not published is not found', () => {
     render(

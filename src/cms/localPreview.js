@@ -10,10 +10,11 @@ export function canUseLocalPreview(hasDatabase, hostname) {
     ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname);
 }
 
-export function buildLocalPreview() {
+export function buildLocalPreview({ forLegacyImport = false } = {}) {
   const data = Object.fromEntries(COLLECTIONS.map((name) => [name, []]));
   data.socialLinks = [];
   for (const course of COURSES) {
+    if (forLegacyImport && course.newSeries) continue;
     const id = `preview-${course.id}`;
     const subjectIds = [];
     for (const subject of course.subjects) {
@@ -33,11 +34,21 @@ export function buildLocalPreview() {
           chapter.topics.forEach(([title, difficulty, questionType], index) => {
             const tid = index === 0 ? cid + '-topic' : cid + '-cell-topic-' + (index + 1);
             data.topics.push({ id: tid, classId: course.categoryId, subjectId: sid, chapterId: cid, title, difficulty, questionType, order: index + 1, status: 'published', description: 'NEET Biology syllabus preview. Teacher videos, DPPs and PDF notes are not yet published.' });
+            if (!forLegacyImport && course.id === 'neet-topic-wise' && chapter.title === 'The Living World' && index === 0) {
+              const sampleQuestions = [
+                ['Which characteristic is present in all living organisms?', ['Movement from place to place', 'Reproduction in every individual', 'Metabolism', 'Increase in body size throughout life'], 2, 'Metabolism is the sum of chemical reactions in a living organism. It occurs in all living organisms; individual reproduction and locomotion are not universal.'],
+                ['What distinguishes growth in living organisms from growth of non-living objects such as crystals?', ['Living organisms grow from within through cellular processes', 'Crystals can never increase in size', 'Living organisms grow only by adding material to their outer surfaces', 'Both grow exclusively by cell division'], 0, 'Living growth is intrinsic: cells increase in size or number. Non-living objects may grow by accumulation of material on their surface.'],
+                ['A sterile mule cannot reproduce. What does this illustrate?', ['A mule is not a living organism', 'All living organisms must reproduce individually', 'Reproduction is the only defining feature of life', 'Reproduction is not a universal defining property of individual living organisms'], 3, 'Sterile organisms are alive even though they cannot reproduce. Therefore, reproduction alone cannot define living organisms.'],
+                ['Which example demonstrates response to an environmental stimulus?', ['A crystal increasing in size', 'A Mimosa plant folding its leaves when touched', 'A stone rolling downhill', 'Water freezing in a freezer'], 1, 'Mimosa responds to touch by folding its leaves. The ability to sense and respond to surroundings is a key characteristic of living organisms.'],
+                ['What is metabolism?', ['Only the breakdown of food', 'Only the synthesis of proteins', 'The sum of all chemical reactions taking place in an organism', 'Movement of an organism from one place to another'], 2, 'Metabolism includes both anabolic reactions that build molecules and catabolic reactions that break molecules down.']
+              ];
+              sampleQuestions.forEach(([question,options,correctIndex,explanation], i) => data.questions.push({ id: tid + '-living-quiz-' + (i+1), classId: 'neet', subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Easy', question, options, correctIndex, explanation, order: i+1 }));
+            }
             if (course.id === 'neet-topic-wise' && chapter.title === 'Cell: The Unit of Life' && title === 'Prokaryotic and eukaryotic cells') {
               data.lectures.push({ id: tid + '-video', classId: 'neet', subjectId: sid, chapterId: cid, topicId: tid, status: 'published', title: 'Prokaryotic cell | Cell | NEET One Shot', teacherName: 'Prem', youtubeVideoId: 'Hh_hNQIMCp0', order: 1, description: 'Teacher-supplied YouTube lecture, local preview only.' });
             }
-            if (chapter.title === 'Cell: The Unit of Life' && index === 0) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Easy', question: 'Demo practice: which principle is part of modern cell theory?', options: ['All new cells arise from existing cells', 'Only animals contain cells', 'Cells have no genetic information', 'All cells contain a nucleus'], correctIndex: 0, explanation: 'New cells arise from existing cells. Prokaryotes lack membrane-bound nuclei.', order: 1 });
-            if (chapter.title === 'Cell: The Unit of Life' && index === 9) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Hard', question: 'Demo practice: an animal cell placed in a concentrated salt solution loses volume. What best explains this?', options: ['Water enters by active transport', 'Water leaves by osmosis', 'Salt is pumped out without energy', 'Water moves into the cell by osmosis'], correctIndex: 1, explanation: 'The hypertonic solution draws water out by osmosis.', order: 1 });
+            if (!course.newSeries && chapter.title === 'Cell: The Unit of Life' && index === 0) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Easy', question: 'Demo practice: which principle is part of modern cell theory?', options: ['All new cells arise from existing cells', 'Only animals contain cells', 'Cells have no genetic information', 'All cells contain a nucleus'], correctIndex: 0, explanation: 'New cells arise from existing cells. Prokaryotes lack membrane-bound nuclei.', order: 1 });
+            if (!course.newSeries && chapter.title === 'Cell: The Unit of Life' && index === 9) data.questions.push({ id: tid + '-demo-q1', classId: course.categoryId, subjectId: sid, chapterId: cid, topicId: tid, status: 'published', demo: true, set: 'practice', type: 'mcq', difficulty: 'Hard', question: 'Demo practice: an animal cell placed in a concentrated salt solution loses volume. What best explains this?', options: ['Water enters by active transport', 'Water leaves by osmosis', 'Salt is pumped out without energy', 'Water moves into the cell by osmosis'], correctIndex: 1, explanation: 'The hypertonic solution draws water out by osmosis.', order: 1 });
           });
           continue;
         }
@@ -46,8 +57,8 @@ export function buildLocalPreview() {
           title: `${chapter.title} — ${mode}`, description: 'Local structure preview only. Teachers have not published real resources in this test environment.', difficulty: 'Easy', order: 1, status: 'published' });
       }
     }
-    data.batches.push({ id, classId: course.categoryId, name: course.title, description: course.description, duration: course.duration,
-      subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id });
+    data.batches.push({ id, classId: course.categoryId, name: forLegacyImport && course.id === 'neet-topic-wise' ? 'NEET Topic-wise' : course.title, description: course.description, duration: course.duration,
+      subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id, ...(!forLegacyImport && course.coverUrl ? { coverUrl: course.coverUrl } : {}), ...(!forLegacyImport && course.access ? { catalogType: course.access } : {}), ...(!forLegacyImport && course.newSeries ? { newSeries: true } : {}) });
   }
   return data;
 }

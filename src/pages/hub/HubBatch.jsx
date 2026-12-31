@@ -40,6 +40,9 @@ export default function HubBatch() {
     <div className="ap-stack" style={{ gap: 16 }}>
       <nav className="ap-crumbs" aria-label="Breadcrumb"><Link to="/hub">All courses</Link> / <Link to={`/hub/${classId}`}>{course.title}</Link> / <span aria-current="page">{batch.name}</span></nav>
       <PageHead title={grade ? `${batch.name} · Class ${grade}` : batch.name} description={batch.description || ''} />
+      {classId === 'neet' && <nav className="ap-neet-grade-selector" aria-label="Choose NEET class">
+        {[11, 12].map(classGrade => <Link key={classGrade} className={`ap-btn ap-btn--sm ${grade === classGrade ? 'ap-btn--primary' : 'ap-btn--ghost'}`} aria-current={grade === classGrade ? 'page' : undefined} to={`/hub/${classId}/${batchId}?grade=${classGrade}`}>Class {classGrade}</Link>)}
+      </nav>}
       <section className="ap-card ap-panel hub-overview" aria-label="Batch overview">
         {batch.coverUrl && <img className="hub-overview__cover" src={batch.coverUrl} alt="" loading="lazy" />}
         <div className="ap-stack" style={{ gap: 8 }}>

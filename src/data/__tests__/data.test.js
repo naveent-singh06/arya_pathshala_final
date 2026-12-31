@@ -7,13 +7,14 @@ import { emptyState, enroll, markLectureDone, recordVisit, saveResult, coursePro
 import { continueFor } from '../continueLearning';
 
 describe('catalogue data', () => {
-  test('exactly the three starting teachers', () => {
+  test('four approved faculty entries in display order', () => {
     expect(TEACHERS.map((t) => `${t.name}:${t.subject}`)).toEqual([
       'Navneet Bhaiya:Mathematics',
       'Pavan Bhaiya:English',
+      'Soni:Social Science',
       'Prem Bhaiya:Science',
     ]);
-    TEACHERS.forEach((t) => expect(t.photo).toBeNull());
+    TEACHERS.forEach((t) => expect(t.photo).toMatch(/^\/assets\/.*Profile\.png$/));
   });
 
   test('exactly Class 9, Class 10 and NEET', () => {
@@ -43,8 +44,9 @@ describe('catalogue data', () => {
     expect(getLectureContext(course.id, 'nope')).toBeNull();
   });
 
-  test('every teacher has lectures', () => {
-    TEACHERS.forEach((t) => expect(teacherLectures(t.id).length).toBeGreaterThan(0));
+  test('only the visible NEET Biology course has demo lectures', () => {
+    expect(teacherLectures('prem-bhaiya').length).toBeGreaterThan(0);
+    ['navneet-bhaiya','pavan-bhaiya','soni'].forEach(id => expect(teacherLectures(id)).toEqual([]));
   });
 
   test('quiz questions are well formed', () => {

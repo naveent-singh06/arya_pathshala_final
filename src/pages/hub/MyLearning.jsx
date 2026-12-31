@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Settings } from 'lucide-react';
+import { isVisibleNEETTrack } from "../../cms/catalogTracks";
 import { allClasses, byOrder, buildTree, batchSubjects, batchProgress, findCourse } from '../../cms/model';
 import { ProgressBar, EmptyState } from '../../components/learn/shared';
 
@@ -79,7 +80,7 @@ export function CourseEntryPoints({ data, isAdmin }) {
       <div className="ap-grid-3">
         {allClasses(data).map((c) => {
           const info = findCourse(data, c.id);
-          const n = data.batches.filter((b) => b.classId === c.id).length;
+          const n = data.batches.filter((b) => b.classId === c.id && isVisibleNEETTrack(b.catalogKey)).length;
           return (
             <Link key={c.id} to={`/hub/${c.id}`} className="ap-card ap-catcard">
               <h3>{c.title}</h3>

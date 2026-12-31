@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORIES } from '../../data/categories';
+import { Phone, Instagram } from 'lucide-react';
 import { BrandMark } from '../Header/Header';
 import SocialLinks from '../../cms/SocialLinks';
 import '../../styles/hub.css';
@@ -18,27 +18,11 @@ export default function SiteFooter() {
           <SocialLinks />
         </div>
         <div>
-          <h4>Courses</h4>
-          <ul>
-            {CATEGORIES.map((c) => (
-              <li key={c.id}><Link to={`/courses/${c.id}`}>{c.title}</Link></li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h4>Learn</h4>
-          <ul>
-            <li><Link to="/teachers">Teachers</Link></li>
-            <li><Link to="/hub">Study Hub</Link></li>
-            <li><Link to="/study-material">Study material</Link></li>
-            <li><Link to="/practice">DPP and practice</Link></li>
-            <li><Link to="/tutor">AI Tutor</Link></li>
-          </ul>
-        </div>
-        <div>
           <h4>Help</h4>
           <ul>
-            <li><Link to="/contact">Contact us</Link></li>
+            <li><Link to="/contact" className="ap-footer-contact-row"><Phone size={18} aria-hidden="true" />Contact us</Link></li>
+            <li><span className="ap-footer-contact-row" aria-disabled="true" title="Instagram link will be added later"><span className="ap-footer-instagram-icon"><Instagram size={15} aria-hidden="true" /></span>Instagram</span></li>
+            <li><span className="ap-footer-contact-row" aria-disabled="true" title="Email address will be added later"><svg width="19" height="16" viewBox="0 0 24 20" aria-hidden="true"><path fill="#4285f4" d="M0 4l4 3v13H0z"/><path fill="#34a853" d="M20 7l4-3v16h-4z"/><path fill="#ea4335" d="M4 3l8 6 8-6v5l-8 6-8-6z"/><path fill="#c5221f" d="M0 1l4 2v5L0 5z"/><path fill="#fbbc04" d="M20 3l4-2v4l-4 3z"/></svg>Gmail</span></li>
             <li><Link to="/login">Log in</Link></li>
           </ul>
         </div>

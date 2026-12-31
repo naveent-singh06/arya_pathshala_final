@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { isVisibleNEETTrack } from "../cms/catalogTracks";
 import { allClasses, byOrder, batchSubjects, findCourse } from '../cms/model';
 import { PageHead, EmptyState } from '../components/learn/shared';
 import { useHub } from './hub/HubContext';
@@ -13,7 +14,7 @@ export default function Batches() {
     <div className="ap-stack" style={{ gap: 16 }}>
       <PageHead title="Batches" description="Full-year batches for each class and exam. Open one to see its subjects, chapters and topics."><AdminShortcut isAdmin={isAdmin} /></PageHead>
       {allClasses(data).map((c) => {
-        const batches = data.batches.filter((b) => b.classId === c.id).sort(byOrder);
+        const batches = data.batches.filter((b) => b.classId === c.id && isVisibleNEETTrack(b.catalogKey)).sort(byOrder);
         const course = findCourse(data, c.id);
         return (
           <section key={c.id} className="ap-stack" style={{ gap: 10 }} aria-label={c.title}>

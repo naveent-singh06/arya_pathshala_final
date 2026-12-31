@@ -1,5 +1,6 @@
 import { subjectAccent } from './categories';
 import { getTeacher } from './teachers';
+import { isVisibleNEETTrack, NEW_NEET_SERIES } from '../cms/catalogTracks';
 
 // ---------------------------------------------------------------------------
 // DEMO DATA. Every course, chapter and lecture below is a placeholder that shows how real
@@ -147,7 +148,9 @@ const COURSE_DEFS = [
   {
     id: 'neet-topic-wise',
     categoryId: 'neet',
-    title: 'NEET Topic-wise',
+    title: '360/360 Course (Topic-wise)',
+    coverUrl: '/assets/Arya_Pathshala_360-360_Prem_Raj.png',
+    access: 'paid',
     description: 'Study NEET Biology topic by topic, with focused concept revision and practice.',
     subjects: ['Biology'],
     duration: '12 months',
@@ -171,6 +174,7 @@ const COURSE_DEFS = [
     duration: '3 months',
     language: 'English',
   },
+  ...NEW_NEET_SERIES.map(series => ({ id: series.value, categoryId: 'neet', title: series.label, description: series.description, coverUrl: series.coverUrl, subjects: [], duration: '', language: 'Hinglish', newSeries: true, access: series.access })),
 ];
 
 export const slugify = (text) =>
@@ -215,7 +219,7 @@ function buildCourse(def) {
 export const COURSES = COURSE_DEFS.map(buildCourse);
 
 export const getCourse = (id) => COURSES.find((c) => c.id === id) || null;
-export const coursesInCategory = (categoryId) => COURSES.filter((c) => c.categoryId === categoryId);
+export const coursesInCategory = (categoryId) => COURSES.filter((c) => c.categoryId === categoryId && isVisibleNEETTrack(c.id));
 export const courseTeachers = (course) =>
   [...new Set(course.subjects.map((s) => s.teacherId))].map(getTeacher).filter(Boolean);
 
@@ -245,7 +249,7 @@ export function getLectureContext(courseId, lectureId) {
 }
 
 export const teacherCourses = (teacherId) =>
-  COURSES.filter((course) => course.subjects.some((s) => s.teacherId === teacherId));
+  COURSES.filter((course) => isVisibleNEETTrack(course.id) && course.subjects.some((s) => s.teacherId === teacherId));
 
 /** All lectures taught by a teacher, across every course. */
 export function teacherLectures(teacherId) {

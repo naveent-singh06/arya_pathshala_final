@@ -31,12 +31,12 @@ export default function Home() {
           </div>
           <figure className="ap-hero__photo">
             <img
-              src="/assets/arya-home-hero-image.jpg"
-              srcSet="/assets/arya-home-hero-image-760.jpg 760w, /assets/arya-home-hero-image.jpg 1400w"
-              sizes="(min-width: 540px) 46vw, 92vw"
-              width="1400"
-              height="788"
-              alt="Smiling Arya Pathshala students in blue polo shirts giving a thumbs up in front of the Arya Pathshala board"
+              src="/assets/Arya_Pathshala_Hero_Trophies_Red.png"
+              srcSet="/assets/Arya_Pathshala_Hero_Trophies_Red.png 1672w"
+              sizes="(min-width: 540px) 51vw, 92vw"
+              width="1672"
+              height="941"
+              alt="Illustration of six Arya Pathshala students in blue polo shirts celebrating with gold stethoscope trophies"
               fetchPriority="high"
               decoding="async"
             />
@@ -51,18 +51,22 @@ export default function Home() {
 
 
 
-      <section className="ap-container ap-section">
+      <section className="ap-container ap-section ap-home-tutor-section">
         <div className="ap-cta">
-          <div>
+          <span className="ap-tutor-watermark" aria-hidden="true">ARYA PATHSHALA</span>
+          <div className="ap-tutor-copy">
+            <img className="ap-tutor-brand" src="/assets/arya-pathshala-logo-transparent.png" alt="" />
+            <div>
             <h2>Stuck on a doubt?</h2>
             <p>Ask the AI Tutor. It explains step by step in Hindi, English or Hinglish, and says so when it is not sure.</p>
+            </div>
           </div>
           <Link to="/tutor" className="ap-btn ap-btn--accent">Open the AI Tutor</Link>
         </div>
       </section>
       <section className="ap-container ap-section ap-home-teacher-section" aria-labelledby="tch">
         <div className="ap-home-batch-heading">
-          <div><h2 id="tch">Meet your teachers</h2><p className="ap-muted">Three teachers take every subject across the courses.</p></div>
+          <div><h2 id="tch">Meet your teachers</h2><p className="ap-muted">Meet our faculty for Class 9, Class 10 and NEET.</p></div>
           <div className="ap-home-batch-arrows" aria-label="Scroll teachers">
             <button type="button" className="ap-iconbtn" aria-label="Previous teachers" onClick={() => swipeTeachers(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
             <button type="button" className="ap-iconbtn" aria-label="Next teachers" onClick={() => swipeTeachers(1)}><ChevronRight size={20} aria-hidden="true" /></button>

@@ -8,7 +8,7 @@ const prefix = 'catalog-demo-v1-';
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function buildCatalogImport() {
-  const preview = buildLocalPreview();
+  const preview = buildLocalPreview({ forLegacyImport: true });
   const docs = new Map();
   const ids = new Map();
   function add(collection, id, data) {
