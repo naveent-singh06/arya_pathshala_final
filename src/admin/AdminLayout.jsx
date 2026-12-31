@@ -49,10 +49,10 @@ export default function AdminLayout() {
   }
   if (admin.status === 'loading') return <Gate title="Checking your access…">One moment.</Gate>;
   if (admin.status === 'signedout') {
-    return <Gate title="Sign in to continue" action={<Link className="ap-btn ap-btn--primary" to="/login">Log in</Link>}>The admin portal is only for Arya Pathshala administrators.</Gate>;
+    return <Gate title="Sign in to continue" action={<Link className="ap-btn ap-btn--primary" to="/admin/login">Admin Login</Link>}>The admin portal is only for Arya Pathshala administrators.</Gate>;
   }
   if (admin.status !== 'admin') {
-    return <Gate title="Admins only" action={<Link className="ap-btn ap-btn--ghost" to="/dashboard">Go to your dashboard</Link>}>This account does not have admin access. Students cannot open or change content.</Gate>;
+    return <Gate title="Admins only" action={<Link className="ap-btn ap-btn--ghost" to="/admin/login">Use an admin account</Link>}>This account does not have admin access. Students cannot open or change content.</Gate>;
   }
   return <AdminShell user={admin.user} />;
 }

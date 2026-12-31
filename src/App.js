@@ -45,6 +45,7 @@ import GalaxyBackground from "./components/Galaxy/GalaxyBackground";
 import FloatingSymbols from "./components/Galaxy/FloatingSymbols";
 import Testimonials from "./components/Testimonials/Testimonials";
 import Login from "./components/Login/Login";
+import AdminLogin from "./components/Login/AdminLogin";
 import Register from "./components/Register/Register";
 import About from "./components/About/About";
 import Contact from "./components/Contact/Contact";
@@ -211,6 +212,7 @@ function AppContent() {
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/features" element={<Features />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/login" element={user ? <SignedInRedirect adminChecked={adminChecked} /> : <Login />} />
         <Route path="/register" element={user ? <SignedInRedirect adminChecked={adminChecked} /> : <Register />} />
         {/* Legacy tools (face recognition, attendance, ...): protected per route, see src/legacyRoutes.jsx. */}

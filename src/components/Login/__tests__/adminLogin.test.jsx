@@ -1,0 +1,24 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+const mockSignIn = jest.fn();
+const mockStatus = { value: { status: 'signedout' } };
+jest.mock('../firebase', () => ({ auth: {}, firebaseConfigError: null }));
+jest.mock('firebase/auth', () => ({ signInWithEmailAndPassword: (...args) => mockSignIn(...args) }));
+jest.mock('../../../cms/hooks', () => ({ useAdminStatus: () => mockStatus.value }));
+const AdminLogin = require('../AdminLogin').default;
+const show = () => render(<MemoryRouter initialEntries={['/admin/login']}><Routes><Route path="/admin/login" element={<AdminLogin />} /><Route path="/admin/content" element={<p>Admin content</p>} /></Routes></MemoryRouter>);
+beforeEach(() => { mockStatus.value = { status: 'signedout' }; mockSignIn.mockReset(); });
+test('dedicated form uses Firebase credentials but provides no sign-up or selectable role', async () => {
+  mockSignIn.mockResolvedValue({ user: { uid: 'test' } });
+  show();
+  expect(screen.getByRole('heading', { name: 'Admin Login' })).toBeTruthy();
+  expect(screen.queryByText(/sign up/i)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Admin email address'), { target: { value: 'admin@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fake-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in as Admin' }));
+  await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith({}, 'admin@example.test', 'fake-password'));
+  expect(screen.queryByText('Admin content')).toBeNull();
+});
+test('a verified admin enters the existing portal', () => { mockStatus.value = { status: 'admin' }; show(); expect(screen.getByText('Admin content')).toBeTruthy(); });
+test('a logged-in student cannot enter the portal via admin login', () => { mockStatus.value = { status: 'denied' }; show(); expect(screen.getByRole('alert').textContent).toMatch(/does not have admin access/i); expect(screen.queryByText('Admin content')).toBeNull(); });
