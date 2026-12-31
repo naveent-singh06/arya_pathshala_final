@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 jest.mock('lucide-react', () => new Proxy({}, { get: () => () => null }));
 
@@ -39,4 +39,14 @@ test('public homepage shows the six approved NEET covers without demo batch rout
   expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
   expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Free')).toHaveLength(3);
   expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(3);
+});
+
+test('NEET course listing reuses the approved home catalogue and does not crash on empty subjects', () => {
+  const CourseListing = require('../pages/CourseListing').default;
+  const { container } = render(<MemoryRouter initialEntries={['/courses/neet']}><Routes><Route path="/courses/:categoryId" element={<CourseListing />} /></Routes></MemoryRouter>);
+  const cards = [...container.querySelectorAll('.ap-home-batch-card')];
+  expect(cards).toHaveLength(6);
+  expect(cards.every(card => card.querySelector('img.ap-home-batch-cover'))).toBe(true);
+  expect(cards.map(card => card.querySelector('h3').textContent)).toContain('Rank Booster Test Series');
+  expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
 });

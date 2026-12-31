@@ -21,7 +21,7 @@ const demoBatches = COURSES.map((course, order) => ({
 const emptyCatalog = { batches: [], courses: [] };
 const filters = [{ value: 'free', label: 'Free' }, { value: 'paid', label: 'Paid' }];
 
-export default function HomeBatchCatalog() {
+export default function HomeBatchCatalog({ routeCategories = false }) {
   const user = useAuthUser();
   const demo = canUseLocalPreview(!!db, typeof window !== 'undefined' ? window.location.hostname : '');
   const carouselRef = useRef(null);
@@ -56,7 +56,7 @@ export default function HomeBatchCatalog() {
   return (
     <section id="home-batches" className="ap-container ap-home-category-section" aria-labelledby="cats">
       <h2 id="cats" className="ap-sr-only">Choose your class or exam</h2>
-      <CategorySwitcher activeId={classId} onSelect={(id) => { setClassId(id); if (carouselRef.current) carouselRef.current.scrollLeft = 0; }} />
+      <CategorySwitcher activeId={classId} onSelect={routeCategories ? undefined : (id) => { setClassId(id); if (carouselRef.current) carouselRef.current.scrollLeft = 0; }} />
       <div className="ap-home-batch-heading">
         <h2>{getCategory(classId).title} batches</h2>
         <div className="ap-batch-type-filter" onKeyDown={event => { if (event.key === 'Escape') setFilterOpen(false); }}>

@@ -65,7 +65,7 @@ export function ProgressBar({ percent, label }) {
 const SUBJECT_ICON = { Mathematics: Calculator, Science: FlaskConical, English: BookOpen, Biology: Dna, Physics: Atom, Chemistry: FlaskConical };
 
 export function CourseThumb({ course }) {
-  const Icon = SUBJECT_ICON[course.subjects[0].name] || BookOpen;
+  const Icon = SUBJECT_ICON[course.subjects[0]?.name] || BookOpen;
   const category = getCategory(course.categoryId);
   return (
     <div className="ap-thumb" style={accentStyle(course.accent)} aria-hidden="true">

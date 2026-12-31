@@ -7,6 +7,7 @@ import { CourseCard, EmptyState, DemoNote } from '../components/learn/shared';
 import { ClassroomBackground } from '../components/learn/BrandBackground';
 import SiteFooter from '../components/learn/SiteFooter';
 import CategorySwitcher from '../components/learn/CategorySwitcher';
+import HomeBatchCatalog from '../components/learn/HomeBatchCatalog';
 import NotFound from './NotFound';
 
 export default function CourseListing() {
@@ -24,6 +25,12 @@ export default function CourseListing() {
   if (!categoryId) return <Navigate to="/courses/neet" replace />;
   if (!category) return <NotFound what="class or exam" />;
 
+  if (category.id === 'neet') return (
+    <ClassroomBackground className="ap-scope ap-listing">
+      <HomeBatchCatalog routeCategories />
+      <SiteFooter />
+    </ClassroomBackground>
+  );
   const needle = query.trim().toLowerCase();
   const shown = pool.filter(
     (c) =>
