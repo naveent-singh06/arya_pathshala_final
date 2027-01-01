@@ -117,7 +117,7 @@ export default function HubSubject() {
       {!chapters.length ? (
         <EmptyState title={filtering ? 'No topics match your search' : 'No chapters yet'}>{filtering ? 'Try a different word.' : `${subject.name} chapters are coming soon.`}</EmptyState>
       ) : testSeries ? (
-        <ChapterTests quizMode key={selectedGrade+'-'+examRevision} chapters={chapters} fullSyllabusGrade={selectedGrade} fullSyllabusChapters={subject.chapters.filter(c=>Number(c.grade)===selectedGrade)} localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} onOpenTest={examFlow.openExam} hideTestBack={examOpen} onQuitRequest={examFlow.requestQuit} />
+        <ChapterTests quizMode originalPractice key={selectedGrade+'-'+examRevision} chapters={chapters} fullSyllabusGrade={selectedGrade} fullSyllabusChapters={subject.chapters.filter(c=>Number(c.grade)===selectedGrade)} localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} onOpenTest={examFlow.openExam} hideTestBack={examOpen} onQuitRequest={examFlow.requestQuit} />
       ) : chapterWise ? (
         <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" style={mostExpected ? { minWidth: 520 } : undefined} aria-label={mostExpected ? "Most Expected Questions chapter study sheet" : "One Shot chapter study sheet"}>{sheetHeader(true)}<tbody>{chapters.flatMap(c => c.shown.map(t => topicRow(c, t, true)))}</tbody></table></div></section>
       ) : chapters.map((c, i) => {

@@ -224,3 +224,27 @@ test('complete class quiz reuses the full paper with immediate feedback and no t
    expect(screen.getByText('Correct answer!')).toBeTruthy();
  }finally{global.fetch=original;}
 });
+test('published chapter-wise quiz uses the checked-in original bank when teacher questions are absent', () => {
+  const first={...chapter,grade:11,topics:[{...chapter.topics[0],questions:[]}]};
+  render(<ChapterTests chapters={[first]} quizMode originalPractice/>);
+  fireEvent.click(screen.getByRole('button',{name:'Quiz: The Living World'}));
+  expect(screen.getAllByRole('radio')).toHaveLength(45*4);
+  expect(screen.queryByRole('timer')).toBeNull();
+  expect(screen.queryByText('Quiz coming soon')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
+  expect(screen.getByText('Need Improvement')).toBeTruthy();
+});
+test.each([11,12])('published complete class %s quiz builds 90 original questions', grade=>{
+  const chapters=curriculum.filter(c=>c.grade===grade).map((c,i)=>({...c,id:'original-chapter-'+i,topics:[{id:'original-topic-'+i,questions:[]}]}));
+  render(<ChapterTests chapters={chapters} fullSyllabusGrade={grade} fullSyllabusChapters={chapters} quizMode originalPractice/>);
+  fireEvent.click(screen.getByRole('button',{name:'Quiz: Complete Class '+grade}));
+  expect(screen.getAllByRole('radio')).toHaveLength(90*4);
+  expect(screen.queryByRole('timer')).toBeNull();
+});
+test('original fallback never fabricates a year-wise PYQ',()=>{
+  const session={id:'2017-main',title:'2017 NEET',year:2017,topics:[{id:'empty',questions:[]}]};
+  render(<ChapterTests chapters={[session]} quizMode originalPractice pyq/>);
+  fireEvent.click(screen.getByRole('button',{name:'Quiz: 2017 NEET'}));
+  expect(screen.getByText('Quiz coming soon')).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+});

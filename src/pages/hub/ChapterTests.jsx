@@ -8,7 +8,7 @@ import QuizCards, { chapterQuizRating, chapterQuizFeedback } from './QuizCards';
 import TestResultDashboard from './TestResultDashboard';
 import TestQuestionFigure from './TestQuestionFigure';
 import NEET_BIOLOGY from '../../data/neetBiologyCurriculum.json';
-import { buildChapterTestBank } from '../../data/neetChapterQuizBank';
+import { buildChapterTestBank, buildRankBoosterBank } from '../../data/neetChapterQuizBank';
 
 export function chapterQuestions(chapter, pyq = false) {
   return (chapter.topics || []).flatMap(topic => (topic.questions || [])
@@ -152,7 +152,7 @@ function LocalChapterTest({chapter, mode, progressActions, onQuitRequest, quizMo
   </div>;
 }
 
-export default function ChapterTests({chapters, localPreview, progressActions, questionsDeferred, pyq = false, quizMode = false, onOpenTest, hideTestBack = false, onQuitRequest, fullSyllabusGrade, fullSyllabusChapters = []}) {
+export default function ChapterTests({chapters, localPreview, progressActions, questionsDeferred, pyq = false, quizMode = false, originalPractice = false, onOpenTest, hideTestBack = false, onQuitRequest, fullSyllabusGrade, fullSyllabusChapters = []}) {
   const [active, setActive] = useState(null);
   const fullGroup = !pyq && [11,12].includes(Number(fullSyllabusGrade)) && fullSyllabusChapters.length
     ? {id:'full-'+fullSyllabusGrade, name:'Complete Class '+fullSyllabusGrade, full:true, chapters:fullSyllabusChapters} : null;
@@ -168,10 +168,20 @@ export default function ChapterTests({chapters, localPreview, progressActions, q
     }
     const record=(score,total)=>{const topic=chapter.topics[0];if(progressActions && topic)return progressActions.recordAttempt(topic.id,score,total,pyq?'pyq':'quiz');};
     const quit=quizMode?undefined:onQuitRequest;
+    // Only the explicitly enabled free Chapter-wise series can use the
+    // checked-in original practice bank. Never fetch a local draft or label
+    // original questions as an actual previous-year paper.
+    const useOriginal = originalPractice && quizMode && !pyq && !localPreview && active.mode==='test' && !questions.length &&
+      (!questionsDeferred || fetched.status==='ready' || fetched.status==='error');
+    if (useOriginal) {
+      const bank = chapter.rankFullGroup ? buildRankBoosterBank(chapter.rankFullGroup) : buildChapterTestBank(chapter.title);
+      const expected = chapter.rankFullGroup ? 90 : 45;
+      if (bank.length===expected && bank.every(q=>q.origin==='original-neet-style')) questions=bank;
+    }
     let content;
     if(chapter.rankFullGroup && localPreview) content=<LocalRankBoosterTest key={chapter.id+'-'+active.mode} group={chapter.rankFullGroup} combined={chapter} mode={active.mode} quizMode={quizMode} onQuitRequest={quit}/>;
     else if(localPreview && !pyq && chapter.id.startsWith('preview-neet-chapter-tests-biology')) content=<LocalChapterTest key={chapter.id+'-'+active.mode} chapter={chapter} mode={active.mode} progressActions={progressActions} quizMode={quizMode} onQuitRequest={quit}/>;
-    else if(active.mode==='test' && questionsDeferred && fetched.status !== 'ready') content=<QuestionLoad state={fetched}/>;
+    else if(active.mode==='test' && questionsDeferred && fetched.status !== 'ready' && !(useOriginal && questions.length)) content=<QuestionLoad state={fetched}/>;
     else if(active.mode==='test' && pyq && localPreview && process.env.NODE_ENV==='development' && !questions.length) content=<LocalUploadedReNeet key={chapter.id} chapter={chapter} quizMode={quizMode} onQuitRequest={quit} fallback={<EmptyState title={label+' coming soon'}>No uploaded draft or reviewed questions are available for this paper.</EmptyState>}/>;
     else if(active.mode==='pdf' && !quizMode) content=<TestPaper chapter={chapter} questions={questions} localPreview={localPreview}/>;
     else if(quizMode) content=questions.length?<QuizCards key={chapter.id} questions={questions} chapterMode onFinish={(score,total)=>record(score,total)?.catch(()=>{})}/>:<EmptyState title="Quiz coming soon">Your teacher has not published the questions yet.</EmptyState>;
