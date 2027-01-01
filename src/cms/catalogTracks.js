@@ -15,8 +15,17 @@ const hiddenNEETTracks = new Set(['neet-pyq-series', 'neet-practice', 'class-9-f
 export const isVisibleNEETTrack = (key) => !hiddenNEETTracks.has(key);
 export const visibleNEETTracks = NEET_TRACKS.filter(track => isVisibleNEETTrack(track.value));
 export const trackFor = (key) => NEET_TRACKS.find((track) => track.value === key);
+// Exact deterministic IDs for newly published chapter-series batches. Keep existing Firestore rules unchanged.
+export const NEET_CHAPTER_SOURCE = 'ncert-neet-chapter-series-v1';
+export const chapterTrackBatchId = key => `${NEET_CHAPTER_SOURCE}-${key}-batch`;
+export const chapterTrackKeys = ['neet-one-shot', 'neet-fast-track'];
+export function batchTrackKey(batch) {
+  if (!batch || batch.classId !== 'neet') return batch?.catalogKey;
+  const imported = batch.importSource === NEET_CHAPTER_SOURCE && chapterTrackKeys.find(key => batch.id === chapterTrackBatchId(key));
+  return imported || batch.catalogKey;
+}
 export function batchesForTrack(batches, classId, key) {
-  return (batches || []).filter((batch) => batch.classId === classId && (!key || (classId === 'neet' && trackFor(key) && batch.catalogKey === key)));
+  return (batches || []).filter((batch) => batch.classId === classId && (!key || (classId === 'neet' && trackFor(key) && batchTrackKey(batch) === key)));
 }
 export const courseLearningPath = (course) => course.categoryId === 'neet' && trackFor(course.id)
   ? `/hub/neet?track=${encodeURIComponent(course.id)}`

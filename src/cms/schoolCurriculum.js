@@ -1,6 +1,8 @@
 // CBSE academic session 2026-27; titles only, no copied lesson text or invented resources.
 // Official reference: https://cbseacademic.nic.in/curriculum_2027.html
 // Grade 9 NCERT: Ganita Manjari I/II, Exploration and Kaveri; CBSE supplementary topics are labelled.
+import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
+import { NEET_CHAPTER_SOURCE, chapterTrackBatchId, chapterTrackKeys, trackFor } from './catalogTracks';
 export const SCHOOL_SOURCE = 'ncert-2026-27-one-shot-v1';
 const group = (grade, slug, name, book, chapters) => ({ classId: `class-${grade}`, grade, slug, name, book, chapters, id: `school-one-shot-2026-${grade}-${slug}` });
 export const SCHOOL_SERIES = [
@@ -35,10 +37,23 @@ export const SCHOOL_SERIES = [
     'Economics: Development','Economics: Sectors of the Indian Economy','Economics: Money and Credit','Economics: Globalisation and the Indian Economy (board and project sections)','Economics: Consumer Rights (project work)'
   ]),
 ];
+const CLASS_9_COVERS = {
+  maths: '/assets/Class_9_One_Shot_Maths_Navneet.png',
+  science: '/assets/Class_9_One_Shot_Science_Prem.png',
+  english: '/assets/Class_9_One_Shot_English_Pavan.png',
+  'social-science': '/assets/Class_9_One_Shot_Social_Science_Soni.png',
+};
+const CLASS_10_COVERS = {
+  maths: '/assets/Class_10_One_Shot_Maths_Board_Mission.png',
+  science: '/assets/Class_10_One_Shot_Science_Prem_Board_Mission.png',
+  english: '/assets/Class_10_One_Shot_English_Pavan_Board_Mission.png',
+  'social-science': '/assets/Class_10_One_Shot_Social_Science_Soni_Board_Mission.png',
+};
+const SCHOOL_COVERS = { 9: CLASS_9_COVERS, 10: CLASS_10_COVERS };
 export const schoolBatchId = series => `${series.id}-batch`;
 export const schoolBatch = (series, order) => ({
   id: schoolBatchId(series), classId: series.classId, name: `One Shot ${series.name}`, description: `${series.book} · Class ${series.grade} · 2026–27. Chapter-wise learning outline; teacher lectures and resources will be added separately.`,
-  session: '2026-27', subjectIds: [`${series.id}-subject`], teacherIds: [], status: 'published', catalogType: 'free', monitoring: 'off', order, importSource: SCHOOL_SOURCE
+  ...(SCHOOL_COVERS[series.grade]?.[series.slug] ? { coverUrl: SCHOOL_COVERS[series.grade][series.slug] } : {}), session: '2026-27', subjectIds: [`${series.id}-subject`], teacherIds: [], status: 'published', catalogType: 'free', monitoring: 'off', order, importSource: SCHOOL_SOURCE
 });
 export function schoolImportGroups() {
   return SCHOOL_SERIES.map((series, order) => {
@@ -52,6 +67,27 @@ export function schoolImportGroups() {
     });
     const { id, ...data } = schoolBatch(series, order);
     docs.push({ collection: 'batches', id, data });
+    return docs;
+  });
+}
+
+
+// Create real, editable chapter outlines. No demo lectures or synthetic resources.
+export function neetChapterImportGroups() {
+  return chapterTrackKeys.map((key, order) => {
+    const track = trackFor(key);
+    const batchId = chapterTrackBatchId(key);
+    const subjectId = `${batchId}-biology`;
+    const base = { classId: 'neet', status: 'published', importSource: NEET_CHAPTER_SOURCE };
+    const docs = [{ collection: 'subjects', id: subjectId, data: { ...base, name: 'Biology', description: 'NCERT Biology, chapter-wise Class 11 and 12.', order: 1 } }];
+    const numbers = { 11: 0, 12: 0 };
+    NEET_BIOLOGY.forEach((entry, i) => {
+      const number = ++numbers[entry.grade];
+      const chapterId = `${subjectId}-${entry.grade}-ch${number}`;
+      docs.push({ collection: 'chapters', id: chapterId, data: { ...base, subjectId, grade: entry.grade, title: entry.title, number, order: i + 1 } });
+      docs.push({ collection: 'topics', id: `${chapterId}-chapter`, data: { ...base, subjectId, chapterId, title: entry.title, description: 'Chapter lesson slot. Teacher resources are not published yet.', difficulty: 'Easy', order: 1 } });
+    });
+    docs.push({ collection: 'batches', id: batchId, data: { ...base, name: track.label, description: track.description, subjectIds: [subjectId], teacherIds: [], catalogGrade: 'both', catalogType: track.access, monitoring: 'off', order: order + 2 } });
     return docs;
   });
 }

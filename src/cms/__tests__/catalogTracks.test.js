@@ -8,7 +8,7 @@ test('each NEET track resolves to its own local Biology-only batch', () => {
   const ids = NEET_TRACKS.map((t) => {
     const matches = batchesForTrack(data.batches, 'neet', t.value);
     expect(matches).toHaveLength(1);
-    expect(matches[0].subjectIds).toEqual(NEW_NEET_SERIES.some(series => series.value === t.value) ? [] : [`preview-${t.value}-biology`]);
+    expect(matches[0].subjectIds).toEqual(NEW_NEET_SERIES.some(series => series.value === t.value) && !['neet-one-shot','neet-fast-track'].includes(t.value) ? [] : [`preview-${t.value}-biology`]);
     expect(courseLearningPath({ categoryId: 'neet', id: t.value })).toBe('/hub/neet?track=' + t.value);
     return matches[0].id;
   });

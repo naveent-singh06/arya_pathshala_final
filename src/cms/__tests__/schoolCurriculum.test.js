@@ -20,3 +20,28 @@ test('eight independent One Shot batches contain the full 2026–27 outlines wit
   }
   expect(buildLocalPreview({forLegacyImport:true}).batches.some(b => b.importSource === SCHOOL_SOURCE)).toBe(false);
 });
+
+
+test('NEET One Shot and FastTrack publish distinct grade-specific chapter slots without demo records or unsupported rule fields', () => {
+  const { neetChapterImportGroups } = require('../schoolCurriculum');
+  const { batchTrackKey, chapterTrackKeys } = require('../catalogTracks');
+  const groups = neetChapterImportGroups();
+  expect(groups).toHaveLength(2);
+  expect(groups.flat()).toHaveLength(132);
+  expect(new Set(groups.flat().map(e => `${e.collection}/${e.id}`)).size).toBe(132);
+  groups.forEach((group, index) => {
+    const batch = group.find(e => e.collection === 'batches');
+    const subject = group.find(e => e.collection === 'subjects');
+    const chapters = group.filter(e => e.collection === 'chapters');
+    const topics = group.filter(e => e.collection === 'topics');
+    expect(batchTrackKey({ id: batch.id, ...batch.data })).toBe(chapterTrackKeys[index]);
+    expect(batch.data.catalogKey).toBeUndefined();
+    expect(batch.data.subjectIds).toEqual([subject.id]);
+    expect(chapters.filter(e => e.data.grade === 11)).toHaveLength(19);
+    expect(chapters.filter(e => e.data.grade === 12)).toHaveLength(13);
+    expect(topics).toHaveLength(32);
+    chapters.forEach(c => expect(topics.filter(t => t.data.chapterId === c.id)).toHaveLength(1));
+    expect(group.every(e => e.data.status === 'published' && !e.data.demo)).toBe(true);
+    expect(topics.every(e => e.data.difficulty === 'Easy')).toBe(true);
+  });
+});

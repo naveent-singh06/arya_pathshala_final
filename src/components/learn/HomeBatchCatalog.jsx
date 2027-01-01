@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CalendarDays, Clock, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { COURSES } from '../../data/courses';
-import { isVisibleNEETTrack } from '../../cms/catalogTracks';
+import { isVisibleNEETTrack, batchTrackKey } from '../../cms/catalogTracks';
 import { getCategory } from '../../data/categories';
 import { byOrder } from '../../cms/model';
 import { batchCatalogType, matchesBatchCatalog } from '../../cms/batchCatalog';
@@ -49,7 +49,7 @@ export default function HomeBatchCatalog({ routeCategories = false, initialClass
   // Never send preview IDs or sample resources to the production hub.
   const neetCards = demoBatches.filter(b => b.classId === 'neet' && isVisibleNEETTrack(b.catalogKey));
   const liveCards = neetCards.map(card => {
-    const published = catalog.batches.find(b => b.classId === 'neet' && b.status === 'published' && b.catalogKey === card.catalogKey);
+    const published = catalog.batches.find(b => b.classId === 'neet' && b.status === 'published' && batchTrackKey(b) === card.catalogKey);
     return { ...card, id: published?.id || card.catalogKey, ...(published ? { actualBatchId: published.id } : {}), demo: false };
   });
   // School cards use the same reviewed catalogue on both homepage and course pages.
@@ -57,7 +57,7 @@ export default function HomeBatchCatalog({ routeCategories = false, initialClass
   const schoolCards = SCHOOL_SERIES.map((series, order) => {
     const fallback = schoolBatch(series, order);
     const published = catalog.batches.find(b => b.id === fallback.id && b.status === 'published');
-    return published ? { ...fallback, ...published } : (!demo && user && status === 'ready' ? null : fallback);
+    return published ? { ...fallback, ...published, coverUrl: published.coverUrl || fallback.coverUrl } : (!demo && user && status === 'ready' ? null : fallback);
   }).filter(Boolean);
   const schoolIds = new Set(schoolCards.map(b => b.id));
   const source = demo ? [...demoBatches, ...schoolCards] : [...liveCards, ...schoolCards, ...catalog.batches.filter(b => b.classId !== 'neet' && !b.demo && b.importSource !== SCHOOL_SOURCE && !schoolIds.has(b.id))];

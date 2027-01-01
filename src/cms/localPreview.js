@@ -18,7 +18,20 @@ export function buildLocalPreview({ forLegacyImport = false } = {}) {
     if (forLegacyImport && course.newSeries) continue;
     const id = `preview-${course.id}`;
     const subjectIds = [];
-    for (const subject of course.subjects) {
+    const chapterSeries = ['neet-one-shot', 'neet-fast-track'].includes(course.id);
+    if (chapterSeries) {
+      const sid = `${id}-biology`;
+      subjectIds.push(sid);
+      data.subjects.push({ id: sid, classId: 'neet', name: 'Biology', description: course.id === 'neet-fast-track' ? 'NCERT Biology Fasttrack Revision, Class 11 and 12. One revision row per chapter; resources will be published separately.' : 'NCERT Biology One Shot, Class 11 and 12. One complete chapter per lecture; resources will be published separately.', order: 1, status: 'published', demo: true });
+      const chapterNumbers = { 11: 0, 12: 0 };
+      NEET_BIOLOGY.forEach((entry, index) => {
+        const number = ++chapterNumbers[entry.grade];
+        const cid = `${sid}-${entry.grade}-ch${number}`;
+        data.chapters.push({ id: cid, classId: 'neet', subjectId: sid, grade: entry.grade, number, title: entry.title, order: index + 1, status: 'published', demo: true });
+        data.topics.push({ id: `${cid}-${course.id === 'neet-fast-track' ? 'revision' : 'one-shot'}`, classId: 'neet', subjectId: sid, chapterId: cid, title: entry.title, order: 1, status: 'published', demo: true, description: course.id === 'neet-fast-track' ? 'Full chapter revision. Teacher lecture, quiz, DPP and notes are not published yet.' : 'Full chapter One Shot. Teacher lecture, quiz, DPP and notes are not published yet.' });
+      });
+    }
+    for (const subject of chapterSeries ? [] : course.subjects) {
       const sid = `${id}-${subject.slug}`;
       subjectIds.push(sid);
       data.subjects.push({ id: sid, classId: course.categoryId, name: subject.name, order: subjectIds.length, status: 'published' });

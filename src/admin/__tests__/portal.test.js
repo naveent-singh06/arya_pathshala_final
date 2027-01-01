@@ -311,3 +311,40 @@ test('a school One Shot batch route opens its chapter sheet directly', () => {
   expect(screen.getByRole('button',{name:'Enroll in this batch'})).toBeTruthy();
   expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
 });
+
+test('360/360 opens Biology chapter sheet directly from its track route and keeps enrolment and grade navigation', () => {
+  const { buildLocalPreview } = require('../../cms/localPreview');
+  const neetData = buildLocalPreview();
+  render(<HubContext.Provider value={{data:neetData,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={['/hub/neet?track=neet-topic-wise']}><Routes><Route path="/hub/:classId" element={<HubCourse/>}/><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
+  expect(screen.getByRole('heading',{name:'Biology'})).toBeTruthy();
+  expect(screen.getByRole('table',{name:'The Living World topic study sheet'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Enroll in this batch'})).toBeTruthy();
+  expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
+  expect(screen.queryByRole('region',{name:'Chapters'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:/Class 12/}));
+  expect(screen.getByRole('table',{name:'Sexual Reproduction in Flowering Plants topic study sheet'})).toBeTruthy();
+  expect(screen.queryByRole('table',{name:'The Living World topic study sheet'})).toBeNull();
+});
+test.each(['neet-one-shot','neet-fast-track'])('%s opens a separate grade-wise sheet with one row per NCERT chapter and all resources', (track) => {
+  const { buildLocalPreview } = require('../../cms/localPreview');
+  const neetData = buildLocalPreview();
+  const subjectId = `preview-${track}-biology`;
+  const chapters = neetData.chapters.filter(c => c.subjectId === subjectId);
+  expect(chapters).toHaveLength(32);
+  expect(chapters.filter(c => c.grade === 11)).toHaveLength(19);
+  expect(chapters.filter(c => c.grade === 12)).toHaveLength(13);
+  expect(neetData.topics.filter(t => t.subjectId === subjectId)).toHaveLength(32);
+  expect(neetData.lectures.filter(l => l.subjectId === subjectId)).toHaveLength(0);
+  render(<HubContext.Provider value={{data:neetData,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={[`/hub/neet?track=${track}`]}><Routes><Route path="/hub/:classId" element={<HubCourse/>}/><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
+  let sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
+  expect(within(sheet).getAllByRole('row')).toHaveLength(20);
+  expect(within(sheet).getByRole('link',{name:'Chapter 1: The Living World'})).toBeTruthy();
+  for (const name of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name})).toBeTruthy();
+  expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Expand all'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:/Class 12/}));
+  sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
+  expect(within(sheet).getAllByRole('row')).toHaveLength(14);
+  expect(within(sheet).getByRole('link',{name:'Chapter 1: Sexual Reproduction in Flowering Plants'})).toBeTruthy();
+  expect(within(sheet).queryByRole('link',{name:'Chapter 1: The Living World'})).toBeNull();
+});

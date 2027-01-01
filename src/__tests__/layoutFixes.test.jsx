@@ -56,3 +56,23 @@ test.each(['class-9','class-10'])('%s route shows four One Shot cards', (classId
   expect([...container.querySelectorAll('.ap-home-batch-card h3')].map(h => h.textContent)).toEqual(['One Shot Maths','One Shot Science','One Shot English','One Shot Social Science']);
   expect([...container.querySelectorAll('.ap-home-batch-card a')].every(a => a.getAttribute('href').endsWith('-subject'))).toBe(true);
 });
+
+test('Both classes show their four matching approved teacher covers', () => {
+  const { SCHOOL_SERIES, schoolBatch } = require('../cms/schoolCurriculum');
+  const class9 = SCHOOL_SERIES.filter(s => s.grade === 9).map(s => schoolBatch(s, 1));
+  expect(class9.map(b => b.coverUrl)).toEqual([
+    '/assets/Class_9_One_Shot_Maths_Navneet.png',
+    '/assets/Class_9_One_Shot_Science_Prem.png',
+    '/assets/Class_9_One_Shot_English_Pavan.png',
+    '/assets/Class_9_One_Shot_Social_Science_Soni.png',
+  ]);
+  expect(class9.every(b => fs.existsSync(path.join(process.cwd(), 'public', b.coverUrl)))).toBe(true);
+  const class10 = SCHOOL_SERIES.filter(s => s.grade === 10).map(s => schoolBatch(s, 1));
+  expect(class10.map(b => b.coverUrl)).toEqual([
+    '/assets/Class_10_One_Shot_Maths_Board_Mission.png',
+    '/assets/Class_10_One_Shot_Science_Prem_Board_Mission.png',
+    '/assets/Class_10_One_Shot_English_Pavan_Board_Mission.png',
+    '/assets/Class_10_One_Shot_Social_Science_Soni_Board_Mission.png',
+  ]);
+  expect(class10.every(b => fs.existsSync(path.join(process.cwd(), 'public', b.coverUrl)))).toBe(true);
+});
