@@ -27,25 +27,25 @@ test('Testimonials section uses border-box so it cannot overflow the viewport', 
 });
 
 
-test('public homepage shows the six approved NEET covers without demo batch routes', () => {
+test('public homepage shows the seven NEET series with matching covers without demo batch routes', () => {
   const { container } = render(<MemoryRouter><Home /></MemoryRouter>);
   const cards = [...container.querySelectorAll('.ap-home-batch-card')];
-  expect(cards).toHaveLength(6);
+  expect(cards).toHaveLength(7);
   expect(cards.map(card => card.querySelector('h3').textContent)).toEqual([
     '360/360 Course (Topic-wise)', 'ONE SHOT SERIES', 'Fasttrack Revision Course',
-    'Most Expected Questions (Chapter-wise)', 'Chapter-wise Test Series', 'Rank Booster Test Series',
+    'Most Expected Questions (Chapter-wise)', 'Chapter-wise Test Series', 'Rank Booster Test Series', 'Last 10 Years PYQ Series',
   ]);
   expect(cards.every(card => card.querySelector('img.ap-home-batch-cover'))).toBe(true);
   expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
   expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Free')).toHaveLength(3);
-  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(3);
+  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(4);
 });
 
 test('NEET course listing reuses the approved home catalogue and does not crash on empty subjects', () => {
   const CourseListing = require('../pages/CourseListing').default;
   const { container } = render(<MemoryRouter initialEntries={['/courses/neet']}><Routes><Route path="/courses/:categoryId" element={<CourseListing />} /></Routes></MemoryRouter>);
   const cards = [...container.querySelectorAll('.ap-home-batch-card')];
-  expect(cards).toHaveLength(6);
+  expect(cards).toHaveLength(7);
   expect(cards.every(card => card.querySelector('img.ap-home-batch-cover'))).toBe(true);
   expect(cards.map(card => card.querySelector('h3').textContent)).toContain('Rank Booster Test Series');
   expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);

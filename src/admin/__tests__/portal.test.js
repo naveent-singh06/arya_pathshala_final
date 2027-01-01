@@ -275,6 +275,8 @@ describe('student Study Hub', () => {
     expect(screen.queryByText(/Basic sum/)).toBeNull(); // explanation is optional after immediate feedback
     fireEvent.click(screen.getByRole('button', { name: /view explanation/i }));
     expect(screen.getByText(/Basic sum/)).toBeTruthy();
+    expect(screen.queryByText(/Your result: 1 out of 1/)).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
     expect(screen.getByText(/Your result: 1 out of 1/)).toBeTruthy();
   });
   test('a topic that is not published is not found', () => {
@@ -347,4 +349,29 @@ test.each(['neet-one-shot','neet-fast-track'])('%s opens a separate grade-wise s
   expect(within(sheet).getAllByRole('row')).toHaveLength(14);
   expect(within(sheet).getByRole('link',{name:'Sexual Reproduction in Flowering Plants'})).toBeTruthy();
   expect(within(sheet).queryByRole('link',{name:'The Living World'})).toBeNull();
+});
+
+test('PYQ series shows year-wise tests without grade selectors or chapter names', () => {
+  const data = require('../../cms/localPreview').buildLocalPreview();
+  render(<HubContext.Provider value={{data,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={['/hub/neet/preview-neet-pyq-series']}><Routes><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
+  expect(screen.getByRole('heading',{name:'Last 10 Years PYQ Series'})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:/Class 11|Class 12/})).toBeNull();
+  expect(screen.queryByText('The Living World')).toBeNull();
+  const table = screen.getByRole('table',{name:'Year-wise PYQ series'});
+  expect(within(table).getAllByRole('columnheader').map(h=>h.textContent)).toEqual(['Years','Test','PDF']);
+  expect(within(table).getAllByRole('row')).toHaveLength(12);
+  expect(within(table).queryByRole('button',{name:'Test: 2024 Re-NEET'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Test: 2019 NEET (Special Sitting)'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Test: 2020 NEET (Special Sitting)'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Test: 2022 Re-NEET'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Test: 2023 NEET (Manipur)'})).toBeNull();
+  expect(within(table).queryByRole('rowheader',{name:/2017 Re-NEET/})).toBeNull();
+  expect(within(table).getByRole('rowheader',{name:/2026 Re-NEET/})).toBeTruthy();
+  fireEvent.click(within(table).getByRole('button',{name:'Test: 2017 NEET'}));
+  expect(screen.getByText('Test coming soon')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Quit test'}));
+  const dialog=screen.getByRole('dialog',{name:'Quit test?'});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Quit test'}));
+  fireEvent.click(screen.getByRole('button',{name:'Test PDF: 2017 NEET'}));
+  expect(screen.getByText('Test PDF coming soon')).toBeTruthy();
 });

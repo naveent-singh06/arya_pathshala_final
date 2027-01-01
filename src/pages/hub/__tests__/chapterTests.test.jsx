@@ -1,6 +1,7 @@
+import { buildRankBoosterBank } from '../../../data/neetChapterQuizBank';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import ChapterTests, { ChapterExam, testResult, buildUnitTests } from '../ChapterTests';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import ChapterTests, { ChapterExam, testResult, buildUnitTests, chapterQuestions } from '../ChapterTests';
 import curriculum from '../../../data/neetBiologyCurriculum.json';
 
 jest.mock('lucide-react', () => new Proxy({}, {get:()=>()=>null}));
@@ -31,6 +32,10 @@ test('answers remain hidden until confirmed submission', async () => {
   await waitFor(()=>expect(screen.getByRole('region',{name:'Test result'})).toBeTruthy());
   expect(finish).toHaveBeenCalledWith(expect.objectContaining({correct:1,wrong:0,unanswered:2,marks:4}));
   expect(screen.getByText(/Rank: unavailable/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Correct (1)'}));
+  expect(screen.getByText('Review this concept.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Unanswered (2)'}));
+  expect(screen.getAllByText('Review this concept.')).toHaveLength(2);
 });
 
 
@@ -51,4 +56,115 @@ test('unit test syllabus covers all 32 chapters once, max three per base test, f
   expect(mocks.every(g=>g.chapters.length===32)).toBe(true);
   expect(groups.slice(-8)).toEqual(mocks);
   reviews.forEach((r,i)=>expect(r.chapters.map(c=>c.id)).toEqual(basic.slice(i*3,i*3+3).flatMap(g=>g.chapters.map(c=>c.id))));
+});
+
+
+test('year-wise PYQ accepts only authorized Biology questions from the exact sitting and retained reviewed syllabus, with answers and explanations only after submission', async () => {
+  const session = {id:'2017-main',title:'2017 NEET',year:2017};
+  const eligible = {id:'review-fixture',classId:'neet',set:'pyq',year:2017,examSession:session.id,syllabusVersion:'NEET-UG-2026',syllabusReview:'included',syllabusChapter:'Biomolecules',syllabusTopic:'Proteins',reuseAuthorized:true,source:'Test fixture only, not real PYQ',question:'Test fixture only?',options:['A','B','C','D'],correctIndex:1,explanation:'Fixture explanation.'};
+  const chapter = {...session,topics:[{id:'t1',title:'2017 Biology',resources:[],questions:[eligible,{...eligible,id:'deleted',syllabusChapter:'Digestion and Absorption'},{...eligible,id:'excluded',syllabusReview:'excluded'},{...eligible,id:'wrong-paper',examSession:'2017-warangal'},{...eligible,id:'wrong-year',year:2018},{...eligible,id:'unknown-rights',reuseAuthorized:false},{...eligible,id:'unreviewed',syllabusReview:'pending'},{...eligible,id:'original',set:'practice'},{...eligible,id:'wrong-subject',classId:'class-10'}]}]};
+  expect(chapterQuestions(chapter,true).map(q=>q.id)).toEqual(['review-fixture']);
+  render(<ChapterTests chapters={[chapter]} localPreview pyq />);
+  fireEvent.click(screen.getByRole('button',{name:'Test: 2017 NEET'}));
+  expect(screen.getAllByRole('radio')).toHaveLength(4);
+  fireEvent.click(screen.getAllByRole('radio')[0]);
+  expect(screen.queryByText('Fixture explanation.')).toBeNull();
+  expect(screen.queryByText('Poor Performance')).toBeNull();
+  expect(screen.queryByText(/Incorrect answer/)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Submit test'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm submission'}));
+  await waitFor(()=>expect(screen.getByRole('region',{name:'Test result'})).toBeTruthy());
+  expect(screen.getByText('Poor Performance')).toBeTruthy();
+  expect(screen.getByText('Topics to improve')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Incorrect (1)'}));
+  expect(screen.getByText('Fixture explanation.')).toBeTruthy();
+  expect(screen.getByText('Correct answer:')).toBeTruthy();
+});
+test('focused chapter exam omits numbered grid and offers Quit next to Submit', ()=>{
+  const quit=jest.fn();
+  render(<ChapterExam chapter={chapter} questions={questions} onQuitRequest={quit}/>);
+  expect(screen.getByRole('region',{name:'Test instructions'})).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Start Test'}));
+  expect(screen.queryByRole('region',{name:'Test instructions'})).toBeNull();
+  expect(screen.queryByText(/4 correct, -1 incorrect/)).toBeNull();
+  expect(screen.queryByRole('button',{name:'Go to question 1'})).toBeNull();
+  expect(screen.getByRole('button',{name:'Submit test'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Quit test'}));
+  expect(quit).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button',{name:'Next'}));
+  expect(screen.getByText(/Question 2 of 3/)).toBeTruthy();
+});
+
+test('shared exam expires at 40 seconds per question and auto-submits once', async ()=>{
+  jest.useFakeTimers();
+  try {
+    const finish=jest.fn();
+    render(<ChapterExam chapter={chapter} questions={questions} onFinish={finish} secondsPerQuestion={40} onQuitRequest={()=>{}}/>);
+    expect(screen.queryByRole('timer')).toBeNull();
+    await act(async()=>{jest.advanceTimersByTime(180000);});
+    expect(finish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Start Test'}));
+    expect(screen.getByRole('timer').textContent).toContain('02:00');
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    await act(async()=>{jest.advanceTimersByTime(120000);});
+    expect(screen.getByText(/automatically submitted/)).toBeTruthy();
+    expect(screen.getByText('Your result: 1 out of 3')).toBeTruthy();
+    expect(finish).toHaveBeenCalledTimes(1);
+  } finally {jest.useRealTimers();}
+});
+
+test('45-second countdown uses total question count and starts after instructions', async ()=>{
+  jest.useFakeTimers();
+  try {
+    const finish=jest.fn();
+    render(<ChapterExam chapter={chapter} questions={questions} onFinish={finish} secondsPerQuestion={45} onQuitRequest={()=>{}}/>);
+    expect(screen.getByText(/0 hr 2 min 15 sec/)).toBeTruthy();
+    await act(async()=>{jest.advanceTimersByTime(180000);});
+    expect(finish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Start Test'}));
+    expect(screen.getByRole('timer').textContent).toContain('00:02:15');
+    await act(async()=>{jest.advanceTimersByTime(135000);});
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region',{name:'Test result'})).toBeTruthy();
+  } finally {jest.useRealTimers();}
+});
+test('Chapter-wise timer is fixed to exactly 35 minutes', async ()=>{
+  jest.useFakeTimers();
+  try {
+    const finish=jest.fn();
+    render(<ChapterExam chapter={chapter} questions={questions} durationSeconds={2100} onFinish={finish} onQuitRequest={()=>{}}/>);
+    expect(screen.getByText(/0 hr 35 min 0 sec/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Start Test'}));
+    expect(screen.getByRole('timer').textContent).toContain('00:35:00');
+    await act(async()=>{jest.advanceTimersByTime(2100000);});
+    expect(finish).toHaveBeenCalledTimes(1);
+  } finally {jest.useRealTimers();}
+});
+test('all 26 Rank Booster tests have 90 balanced syllabus questions and distinct papers', ()=>{
+  const fs=require('fs'), path=require('path');
+  const local=process.env.BUILD_LOCAL_RANK_BANKS==='true';
+  const chapters=curriculum.map((entry,index)=>({...entry,id:'chapter-'+index,number:curriculum.slice(0,index+1).filter(item=>item.grade===entry.grade).length}));
+  const groups=buildUnitTests(chapters), byChapter={};
+  if(local) curriculum.forEach((c,i)=>{byChapter[c.title]=JSON.parse(fs.readFileSync(path.resolve('.git','arya-local-2026-chapter-bank-'+String(i).padStart(2,'0')+'.json'),'utf8'));});
+  const exams=groups.map(group=>({group,questions:buildRankBoosterBank(group,byChapter)}));
+  const signatures=new Set();
+  let source=0;
+  for(const {group,questions} of exams){
+    expect(questions).toHaveLength(90);
+    expect(questions.map(q=>q.rankCategory).reduce((acc,x)=>(acc[x]=(acc[x]||0)+1,acc),{})).toEqual({single:40,matching:10,statement:20,diagram:10,assertion:10});
+    expect(new Set(questions.map(q=>q.question+'|'+q.options.slice().sort().join('|'))).size).toBe(90);
+    expect(new Set(questions.map(q=>q.topicTitle)).size).toBe(group.chapters.length);
+    expect(questions.every(q=>q.options.length===4 && new Set(q.options).size===4 && Number.isInteger(q.correctIndex) && q.correctIndex>=0 && q.correctIndex<4 && q.explanation)).toBe(true);
+    expect(questions.filter(q=>q.rankCategory==='diagram').every(q=>q.diagram)).toBe(true);
+    expect(questions.filter(q=>q.origin==='user-uploaded-exam').every(q=>q.year>=2022 && q.year<=2026)).toBe(true);
+    signatures.add(questions.map(q=>q.question+'|'+q.options.slice().sort().join('|')).sort().join('\n'));
+    source+=questions.filter(q=>q.origin==='user-uploaded-exam').length;
+  }
+  expect(signatures.size).toBe(26);
+  if(local){
+    expect(source).toBeGreaterThan(0);
+    for(const {group,questions} of exams) fs.writeFileSync(path.resolve('.git','arya-local-2026-rank-'+group.id+'.json'),JSON.stringify(questions),'utf8');
+    console.info('Local Rank Booster: '+exams.length+' papers, '+exams.length*90+' questions, '+source+' uploaded-source placements.');
+  }
 });

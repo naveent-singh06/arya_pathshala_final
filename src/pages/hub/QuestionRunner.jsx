@@ -12,14 +12,14 @@ export default function QuestionRunner({ questions, onFinish, attempts, last, id
   const [checked, setChecked] = useState({});
   const [done, setDone] = useState(false);
   const q = pool[Math.min(i, pool.length - 1)];
-  const score = useMemo(() => pool.filter((x) => checked[x.id] && picked[x.id] === x.correctIndex).length, [pool, checked, picked]);
-  const answered = pool.filter((x) => checked[x.id]).length;
-  const wrong = pool.filter((x) => checked[x.id] && picked[x.id] !== x.correctIndex);
+  const score = useMemo(() => pool.filter((x) => picked[x.id] === x.correctIndex).length, [pool, picked]);
+  const answered = pool.filter((x) => picked[x.id] !== undefined).length;
+  const wrong = pool.filter((x) => picked[x.id] !== x.correctIndex);
 
   const finish = () => {
     setDone(true);
     // Only a full-set run is saved as the topic score; a retry of wrong answers is practice only.
-    if (pool.length === questions.length) onFinish(score, pool.length);
+    if (pool.length === questions.length) onFinish?.(score, pool.length);
   };
   const reset = (next) => {
     setPool(next); setI(0); setPicked({}); setChecked({}); setDone(false);
@@ -29,7 +29,7 @@ export default function QuestionRunner({ questions, onFinish, attempts, last, id
     return (
       <div className="ap-card ap-score ap-stack" role="status" style={{ gap: 10 }}>
         <h2>You scored {score} out of {pool.length}</h2>
-        <p className="ap-muted">{wrong.length ? `${wrong.length} to review.` : 'Every answer was correct. Well done!'}</p>
+        <p className="ap-muted">{score} correct · {answered-score} incorrect · {pool.length-answered} unanswered. {wrong.length ? `${wrong.length} to review.` : 'Every answer was correct. Well done!'}</p>
         <div className="ap-row ap-row--wrap">
           {wrong.length > 0 && <button type="button" className="ap-btn ap-btn--accent" onClick={() => reset(wrong)}><RotateCcw size={16} aria-hidden="true" /> Retry incorrect questions</button>}
           <button type="button" className="ap-btn ap-btn--ghost" onClick={() => reset(questions)}>Start again</button>
@@ -65,7 +65,8 @@ export default function QuestionRunner({ questions, onFinish, attempts, last, id
         <button type="button" className="ap-btn ap-btn--accent" disabled={isChecked || chosen === undefined} onClick={() => { setChecked((c) => ({ ...c, [q.id]: true })); }}>Check answer</button>
         {i < pool.length - 1
           ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => setI(i + 1)}>Next <ChevronRight size={18} aria-hidden="true" /></button>
-          : <button type="button" className="ap-btn ap-btn--primary" disabled={answered === 0} onClick={finish}>Finish and see result</button>}
+          : null}
+        <button type="button" className="ap-btn ap-btn--primary" onClick={finish}>Submit quiz</button>
       </div>
     </div>
   );

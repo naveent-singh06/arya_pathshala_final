@@ -230,3 +230,57 @@
   color: #102518;
   font-weight: 800;
 }
+
+
+/* PYQ sheet typography: larger black year labels, preserve theme backgrounds. */
+.hub-sheet[aria-label="Year-wise PYQ series"] thead th,
+.hub-sheet[aria-label="Year-wise PYQ series"] tbody th {
+  color: #111111;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.hub-sheet[aria-label="Year-wise PYQ series"] tbody th .ap-muted {
+  color: #222222;
+  font-size: .84rem;
+}
+
+.hub-sheet[aria-label="Year-wise PYQ series"] thead th {
+  background: #102b62 !important;
+  color: #ffffff !important;
+  font-size: 1rem;
+  font-weight: 800;
+  text-shadow: none;
+  border-bottom-color: #102b62;
+}
+/* Year-wise PYQ countdown remains visible with the submit button. */
+.quiz-overview--timed { position: sticky; top: 64px; z-index: 12; }
+.quiz-countdown { font-variant-numeric: tabular-nums; background: #153669; color: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 750; white-space: nowrap; }
+.quiz-countdown--urgent { background: #a61b1b; }
+
+.test-dashboard-stats, .test-dashboard-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+.test-dashboard-stats > div { padding:14px; border:1px solid var(--ap-line); border-radius:10px; display:grid; gap:8px; }
+.test-dashboard-stats strong { font-size:1.2rem; }
+.test-dashboard-filter { border:2px solid transparent; color:#111827; background:#e5e7eb; padding:12px; }
+.test-dashboard-filter--correct { background:#dcfce7; }
+.test-dashboard-filter--incorrect { background:#fee2e2; }
+.test-dashboard-filter--unanswered { background:#fef3c7; }
+.test-dashboard-filter.is-active { border-color:#1d4ed8; }
+.test-review-status { display:inline-block; border-radius:6px; padding:4px 8px; font-size:.85rem; text-transform:capitalize; }
+.test-review-status--correct { color:#14532d; background:#dcfce7; }
+.test-review-status--incorrect { color:#7f1d1d; background:#fee2e2; }
+.test-review-status--unanswered { color:#78350f; background:#fef3c7; }
+
+.chapter-test-figure { padding:16px; border:1px solid var(--ap-line); border-radius:12px; margin:12px 0; }
+.chapter-test-figure-flow { display:grid; grid-template-columns:minmax(70px,1fr) 26px minmax(70px,1fr) 26px minmax(70px,1fr); gap:5px; align-items:center; }
+.chapter-test-figure-node { background:#e0f2fe;color:#0c3458;border:2px solid #7dd3fc;border-radius:12px;padding:14px 6px;text-align:center;font-weight:650;overflow-wrap:anywhere; }
+.chapter-test-figure-node.is-missing { color:#78350f;background:#ffedd5;border-color:#f59e0b;border-style:dashed; }
+.chapter-test-figure-arrow { width:100%; color:var(--ap-brand); }
+.chapter-test-figure figcaption { margin-top:10px;text-align:center; }
+
+.test-quit-overlay { position:fixed; inset:0; z-index:100; display:grid; place-items:center;padding:20px;background:rgba(15,23,42,.68); }
+.test-quit-dialog { width:min(460px,100%); }
+
+.test-quit-button {margin-left:auto;background:#b91c1c;color:white;border:1px solid #991b1b;font-weight:700;}
+.test-quit-button:hover,.test-quit-button:focus-visible {background:#991b1b;color:white;}
+
+.test-exam-heading { justify-content: space-between; align-items: center; } .test-exam-heading h2 { margin: 0; }

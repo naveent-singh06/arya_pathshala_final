@@ -6,16 +6,19 @@ import { PageHead, ProgressBar, EmptyState } from '../../components/learn/shared
 import { useHub } from './HubContext';
 import NotFound from '../NotFound';
 import { SCHOOL_SOURCE } from '../../cms/schoolCurriculum';
-import { batchTrackKey } from '../../cms/catalogTracks';
+import { batchTrackKey, PYQ_EXAM_SESSIONS } from '../../cms/catalogTracks';
+import ChapterTests from './ChapterTests';
+import {useFocusedExam, QuitTestDialog} from './FocusedExamExit';
 import '../../styles/hub.css';
 
 /** Step 3: the batch dashboard. */
 export default function HubBatch() {
   const { classId, batchId } = useParams();
   const [params] = useSearchParams();
+  const examFlow=useFocusedExam();
   const grade = classId === 'neet' && ['11','12'].includes(params.get('grade')) ? Number(params.get('grade')) : null;
   const gradeQuery = grade ? `?grade=${grade}` : '';
-  const { data, progress, enrolled, enroll, leave, user, localPreview } = useHub();
+  const { data, progress, enrolled, enroll, leave, user, localPreview, questionsDeferred, progressActions } = useHub();
   const batch = data.batches.find((b) => b.id === batchId && b.classId === classId);
   const course = findCourse(data, classId);
   const subjects = useMemo(() => {
@@ -31,6 +34,13 @@ export default function HubBatch() {
     return topics.filter((t) => stamp(t.id)).sort((a, b) => stamp(b.id) - stamp(a.id)).slice(0, 5);
   }, [topics, progress]);
   if (!batch || !course) return <NotFound what="batch" />;
+  if (classId === 'neet' && batchTrackKey(batch) === 'neet-pyq-series') return (
+    <div className="ap-stack" style={{gap:16}}>
+      {!examFlow.examOpen && <><nav className="ap-crumbs" aria-label="Breadcrumb"><Link to="/hub">All courses</Link> / <Link to="/hub/neet">NEET</Link> / <span aria-current="page">Last 10 Years PYQ Series</span></nav>
+      <PageHead title="Last 10 Years PYQ Series" /></>}
+      <QuitTestDialog flow={examFlow}/><ChapterTests key={examFlow.examRevision} onOpenTest={examFlow.openExam} hideTestBack={examFlow.examOpen} onQuitRequest={examFlow.requestQuit} pyq localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} chapters={PYQ_EXAM_SESSIONS.map(session => ({...session, id: session.id, topics: subjects.flatMap(s=>s.chapters).find(c=>c.title===session.title && !c.grade)?.topics || []}))} />
+    </div>
+  );
   if ((batch.importSource === SCHOOL_SOURCE || (classId === 'neet' && ['neet-topic-wise', 'neet-one-shot', 'neet-fast-track', 'neet-chapter-tests', 'neet-rank-booster', 'neet-most-expected'].includes(batchTrackKey(batch)))) && subjects.length === 1) return <Navigate replace to={`/hub/${classId}/${batch.id}/${subjects[0].id}${gradeQuery}`} />;
   const teachers = batchTeachers(data, batch);
   const total = batchProgress(subjects, progress);

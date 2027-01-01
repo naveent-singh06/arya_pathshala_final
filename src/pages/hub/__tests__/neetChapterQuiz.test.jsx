@@ -1,7 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import QuizCards, { chapterQuizRating } from '../QuizCards';
-import { chapterQuiz, chapterQuizTitles } from '../../../data/neetChapterQuizBank';
+import { chapterQuiz, chapterQuizTitles, buildChapterTestBank } from '../../../data/neetChapterQuizBank';
 import curriculum from '../../../data/neetBiologyCurriculum.json';
 import { buildLocalPreview } from '../../../cms/localPreview';
 
@@ -46,6 +46,9 @@ test('chapter quiz reveals explanation immediately on selecting and keeps legacy
   expect(screen.queryByText('Detailed reason')).toBeNull();
   fireEvent.click(screen.getAllByRole('radio')[0]);
   expect(screen.getByText('Detailed reason')).toBeTruthy();
+  expect(screen.queryByText('Poor Performance')).toBeNull();
+  expect(finish).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
   expect(screen.getByText('Poor Performance')).toBeTruthy();
   expect(screen.getByText(/study the basic concepts/i)).toBeTruthy();
   expect(finish).toHaveBeenCalledWith(0,1);
@@ -62,4 +65,94 @@ test('Most Expected splits every chapter into separately addressable parts excep
     expect(new Set(topics.map(t=>t.id)).size).toBe(count);
     expect(topics.map(t=>t.title)).toEqual(count===1 ? [c.title] : Array.from({length:count},(_,i)=>c.title+' - Part '+(i+1)));
   }
+});
+test('quiz supports early submission, separates skipped answers, and resets on retry', ()=>{
+  const questions = ['a','b','c'].map(id=>({id,question:'Question '+id,options:['A','B','C','D'],correctIndex:0,explanation:'Reason'}));
+  const finish=jest.fn();
+  render(<QuizCards questions={questions} chapterMode onFinish={finish}/>);
+  fireEvent.click(screen.getAllByRole('radio')[0]);
+  expect(screen.queryByText('Your result: 1 out of 3')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Submit now'}));
+  expect(screen.getByText('Your result: 1 out of 3')).toBeTruthy();
+  expect(screen.getByText(/1 correct.*0 incorrect.*2 unanswered/)).toBeTruthy();
+  expect(finish).toHaveBeenCalledTimes(1);
+  expect(finish).toHaveBeenCalledWith(1,3);
+  expect(screen.getAllByRole('radio').every(r=>r.disabled)).toBe(true);
+  fireEvent.click(screen.getByRole('button',{name:/retry quiz/i}));
+  expect(screen.queryByText('Your result: 1 out of 3')).toBeNull();
+  expect(screen.getByRole('button',{name:'Submit quiz'})).toBeTruthy();
+});
+
+test('year-wise PYQ has 40 seconds per question, expires automatically and restarts timer', ()=>{
+  jest.useFakeTimers();
+  try {
+    const questions = ['a','b'].map(id=>({id,question:'Question '+id,options:['A','B','C','D'],correctIndex:0,explanation:'Reason'}));
+    const finish=jest.fn();
+    render(<QuizCards questions={questions} chapterMode localUploadedPaper="2017 NEET" onFinish={finish}/>);
+    expect(screen.getByRole('timer').textContent).toContain('01:20');
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    act(()=>jest.advanceTimersByTime(79000));
+    expect(screen.getByRole('timer').textContent).toContain('00:01');
+    expect(finish).not.toHaveBeenCalled();
+    act(()=>jest.advanceTimersByTime(1000));
+    expect(screen.getByText(/automatically submitted/)).toBeTruthy();
+    expect(screen.getByText('Your result: 1 out of 2')).toBeTruthy();
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledWith(1,2);
+    act(()=>jest.advanceTimersByTime(10000));
+    expect(finish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button',{name:/retry quiz/i}));
+    expect(screen.getByRole('timer').textContent).toContain('01:20');
+  } finally { jest.useRealTimers(); }
+});
+test('regular chapter quiz has no countdown', ()=>{
+  render(<QuizCards questions={[{id:'q',question:'Question',options:['A','B','C','D'],correctIndex:0,explanation:'Reason'}]} chapterMode/>);
+  expect(screen.queryByRole('timer')).toBeNull();
+});
+
+test('every original chapter exam has 45 unique questions in required 20/15/10 tiers', ()=>{
+  for (const chapter of curriculum) {
+    const qs=buildChapterTestBank(chapter.title);
+    expect(qs).toHaveLength(45);
+    expect(qs.filter(q=>q.tier==='Easy')).toHaveLength(20);
+    expect(qs.filter(q=>q.tier==='Moderate')).toHaveLength(15);
+    expect(qs.filter(q=>q.tier==='Advanced')).toHaveLength(10);
+    expect(qs.slice(35,40).every(q=>q.pattern==='diagram-based' && q.diagram.kind==='label-sequence')).toBe(true);
+    expect(qs.slice(40).every(q=>q.pattern==='assertion-reason')).toBe(true);
+    expect(new Set(qs.map(q=>q.question)).size).toBe(45);
+    for (const q of qs) {
+      expect(q.options).toHaveLength(4);
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.correctIndex).toBeGreaterThanOrEqual(0);
+      expect(q.correctIndex).toBeLessThan(4);
+      expect(q.explanation).toBeTruthy();
+    }
+  }
+});
+test('Chapter Tests prefer recent supplied questions without calling generated questions PYQs', ()=>{
+  const demo={id:'source-1',year:2026,sourceQuestionNumber:1,pattern:'single-answer',origin:'user-uploaded-exam',question:'User-provided source fixture?',options:['A','B','C','D'],correctIndex:1,explanation:'Fixture only'};
+  const rows=buildChapterTestBank('Cell: The Unit of Life',[demo,{...demo,year:2023}]);
+  expect(rows).toHaveLength(45);
+  expect(rows[0].year).toBe(2026);
+  expect(rows.filter(q=>q.question===demo.question)).toHaveLength(1);
+});
+if(process.env.VERIFY_LOCAL_CHAPTER_BANKS==='true') test('local 32 actual mixed chapter exams contain 1440 questions with exact pattern quotas', ()=>{
+  const fs=require('fs'), path=require('path');
+  let total=0, supplied=0;
+  for(const [i,c] of curriculum.entries()){
+    const candidates=JSON.parse(fs.readFileSync(path.resolve('.git','arya-local-2026-chapter-bank-'+String(i).padStart(2,'0')+'.json'),'utf8'));
+    const rows=buildChapterTestBank(c.title,candidates);
+    expect(rows).toHaveLength(45);
+    expect(rows.filter(q=>q.tier==='Easy')).toHaveLength(20);
+    expect(rows.filter(q=>q.tier==='Moderate')).toHaveLength(15);
+    expect(rows.filter(q=>q.tier==='Advanced')).toHaveLength(10);
+    expect(rows.slice(35,40).every(q=>q.pattern==='diagram-based')).toBe(true);
+    expect(rows.slice(40).every(q=>q.pattern==='assertion-reason')).toBe(true);
+    expect(new Set(rows.map(q=>q.question)).size).toBe(45);
+    total+=rows.length;
+    supplied+=rows.filter(q=>q.origin==='user-uploaded-exam').length;
+  }
+  console.info('Local chapter tests: '+total+' questions; '+supplied+' user-supplied questions');
+  expect(total).toBe(1440);
+  expect(supplied).toBeGreaterThan(0);
 });

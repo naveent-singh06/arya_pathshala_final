@@ -2,7 +2,7 @@ import { parseYouTube } from '../cms/youtube';
 import { parseDrive } from '../cms/drive';
 import { normalizeLink, PLATFORMS } from '../cms/links';
 import { DIFFICULTIES, RESOURCE_TYPES } from '../cms/model';
-import { NEET_TRACKS, trackFor } from '../cms/catalogTracks';
+import { NEET_TRACKS, trackFor, PYQ_EXAM_SESSIONS, PYQ_SYLLABUS_VERSION, PYQ_SYLLABUS_CHAPTERS } from '../cms/catalogTracks';
 import { normalizeSetting } from '../engagement/monitoring';
 import { parseDurationText } from '../engagement/lectureDuration';
 
@@ -171,6 +171,11 @@ export const MANAGERS = {
       { key: 'set', label: 'Where it appears', type: 'select', options: [{ value: 'practice', label: 'Practice questions' }, { value: 'dpp', label: 'DPP (daily practice problems)' }, { value: 'pyq', label: 'Previous-year questions' }, { value: 'quiz', label: 'Topic quiz' }] },
       { key: 'year', label: 'PYQ exam year (required for PYQ)', type: 'number', help: 'Enter the verified original exam year; do not invent past-paper questions.' },
       { key: 'source', label: 'PYQ source / paper reference (required for PYQ)', type: 'text', help: 'Identify the exact paper and question so the source can be verified.' },
+      { key: 'examSession', label: 'Year-wise PYQ exam session', type: 'select', options: [{value:'',label:'Not a year-wise PYQ'}, ...PYQ_EXAM_SESSIONS.map(s=>({value:s.id,label:s.title}))] },
+      { key: 'syllabusChapter', label: 'Current Biology syllabus chapter', type: 'select', options: [{value:'',label:'Select chapter'}, ...PYQ_SYLLABUS_CHAPTERS.map(c=>({value:c,label:c}))] },
+      { key: 'syllabusTopic', label: 'Current syllabus topic', type: 'text' },
+      { key: 'syllabusReview', label: 'Syllabus review (year-wise PYQ only)', type: 'select', options: [{value:'pending',label:'Pending review - hidden'}, {value:'included',label:'Included in current syllabus'}, {value:'excluded',label:'Outside current syllabus - hidden'}] },
+      { key: 'reuseAuthorized', label: 'Permission to reproduce this question', type: 'select', options: [{value:'no',label:'Not confirmed - hidden'}, {value:'yes',label:'Authorized to reproduce'}] },
       { key: 'order', label: 'Display order', type: 'number' },
     ],
     build(form) {
@@ -188,17 +193,32 @@ export const MANAGERS = {
       const year = num(form.year);
       if (set === 'pyq' && (!Number.isInteger(year) || year < 1950 || year > new Date().getFullYear())) errors.year = 'Enter a valid past exam year.';
       if (set === 'pyq' && (!text(form.source) || text(form.source).length > 250)) errors.source = 'Enter a verified source reference (max 250 characters).';
+      const inferred = PYQ_EXAM_SESSIONS.find(s => String(form.topicId || '').endsWith('-exam-' + s.id + '-paper'));
+      const session = PYQ_EXAM_SESSIONS.find(s=>s.id === (form.examSession || inferred?.id));
+      const yearPaper = !!inferred || !!form.examSession;
+      const review = ['included','excluded'].includes(form.syllabusReview) ? form.syllabusReview : 'pending';
+      const authorized = form.reuseAuthorized === 'yes' || form.reuseAuthorized === true;
+      if (yearPaper) {
+        if (set !== 'pyq') errors.set = 'Choose Previous-year questions.';
+        if (!session || (inferred && inferred.id !== session.id) || session.year !== year) errors.examSession = 'Choose the exact matching examination sitting and year.';
+        if (review === 'included') {
+          if (!PYQ_SYLLABUS_CHAPTERS.includes(form.syllabusChapter)) errors.syllabusChapter = 'Choose a retained Biology chapter.';
+          if (!text(form.syllabusTopic)) errors.syllabusTopic = 'Identify the retained syllabus topic.';
+          if (!text(form.explanation)) errors.explanation = 'Add the explanation shown after answering.';
+          if (!authorized) errors.reuseAuthorized = 'Confirm permission to reproduce the question.';
+        }
+      }
       return {
         errors,
         data: {
           ...scopeIds(form, 4), question: text(form.question), options, correctIndex: ci >= 0 && ci <= 3 ? ci : 0,
-          explanation: text(form.explanation), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', type: 'mcq', set, ...(set === 'pyq' ? { year, source: text(form.source) } : {}), order: num(form.order) || 0,
+          explanation: text(form.explanation), difficulty: DIFFICULTIES.includes(form.difficulty) ? form.difficulty : 'Easy', type: 'mcq', set, ...(set === 'pyq' ? { year, source: text(form.source) } : {}), ...(yearPaper && session ? { examSession: session.id, syllabusVersion: PYQ_SYLLABUS_VERSION, syllabusChapter: text(form.syllabusChapter), syllabusTopic: text(form.syllabusTopic), syllabusReview: review, reuseAuthorized: authorized } : {}), order: num(form.order) || 0,
         },
       };
     },
     // Edit form <- stored doc
     toForm(item) {
-      return { ...item, o0: item.options[0], o1: item.options[1], o2: item.options[2], o3: item.options[3], correctIndex: String(item.correctIndex), set: item.set || 'practice', order: String(item.order || 0) };
+      return { ...item, o0: item.options[0], o1: item.options[1], o2: item.options[2], o3: item.options[3], correctIndex: String(item.correctIndex), set: item.set || 'practice', reuseAuthorized: item.reuseAuthorized === true ? 'yes' : 'no', order: String(item.order || 0) };
     },
   },
 

@@ -1,3 +1,4 @@
+import CHAPTER_TEST_FIGURES from './neetChapterTestFigures.json';
 // Original NCERT-aligned practice; not actual PYQs.
 const FACTS = {
 "The Living World":[["Metabolism","The sum of the chemical reactions occurring within an organism."],["Growth in living organisms","An intrinsic increase in mass or cell number."],["Reproduction","Production of offspring; individual sterility does not exclude life."],["Consciousness","Ability to sense and respond to environmental stimuli."],["Taxonomy","Identification, nomenclature and classification of organisms."],["Systematics","Study of diversity and evolutionary relationships."],["Species","A group of similar organisms that can typically interbreed naturally."],["Genus","A group of closely related species."],["Family","A group of related genera."],["Order","A group of related families."],["Class","A group of related orders."],["Phylum","A group of related classes in animals."],["Kingdom","The broadest traditional rank in the hierarchy."],["Binomial nomenclature","A scientific name consisting of genus and specific epithet."],["Scientific-name conventions","Genus starts uppercase, specific epithet lowercase; both italicized."],["Biological classification","Grouping organisms based on shared and contrasting characters."],["Taxonomic hierarchy","Arrangement of taxonomic categories from species to kingdom."]],
@@ -121,3 +122,119 @@ export function chapterQuiz(title) {
   return items;
 }
 export const chapterQuizTitles = Object.keys(FACTS);
+
+// Distinct 45-question exam bank; does not change the existing 25-question quizzes.
+// User-supplied papers enter only through the loopback preview, not through published data.
+export function buildChapterTestBank(title, supplied = []) {
+  const facts = FACTS[title], reasons = REASONS[title], figures = CHAPTER_TEST_FIGURES[title];
+  if (!facts || !reasons || !figures) return [];
+  let counter = 0;
+  const make = (question, options, correctIndex, explanation, pattern, diagram) => ({
+    question, ...shuffled(options, correctIndex, ++counter * 17 + title.length), explanation, pattern,
+    ...(diagram ? {diagram} : {}), origin:'original-neet-style', source:'Original NCERT-concept practice',
+  });
+  const originalEasy = chapterQuiz(title).filter(q=>q.pattern==='single-answer');
+  reasons.forEach(([a,r,exp],i)=>{
+    const alternatives = [facts[(i*3+2)%facts.length][1],facts[(i*3+6)%facts.length][1],facts[(i*3+10)%facts.length][1]];
+    originalEasy.push(make('Which mechanism directly explains this observation? '+a,[r,...alternatives],0,exp,'single-answer'));
+  });
+  const fact=facts[16];
+  originalEasy.push(make('Choose the correct association.',[factStatement(fact),...([3,7,11].map(i=>facts[i][0]+': '+facts[(i+2)%facts.length][1]))],0,factStatement(fact),'single-answer'));
+  const matches = [], statements = [], ar = [];
+  for (let i=0;i<6;i++) {
+    const group=[0,4,8,12].map(n=>facts[(n+i*3)%facts.length]);
+    const permutation=[2,0,3,1];
+    const right=group.map((_,n)=>permutation.indexOf(n)+1);
+    const columns=permutation.map((n,i)=>(i+1)+'. '+group[n][1]);
+    const choices=[right,[right[1],right[0],right[2],right[3]],[right[0],right[2],right[1],right[3]],[right[3],right[1],right[2],right[0]]];
+    matches.push(make('Match List I with List II.\nList I: '+group.map((v,n)=>String.fromCharCode(65+n)+'. '+v[0]).join('\n')+'\nList II:\n'+columns.join('\n'),choices.map(c=>c.map((v,n)=>String.fromCharCode(65+n)+'-'+v).join(', ')),0,group.map(factStatement).join(' '),'match-the-following'));
+  }
+  for (let i=0;i<12;i++) {
+    const A=facts[i%17], B=facts[(i+6)%17], C=facts[(i+11)%17];
+    const aTrue=i%4===0 || i%4===2, bTrue=i%4===1 || i%4===2;
+    const aStatement=aTrue?factStatement(A):A[0]+': '+C[1];
+    const bStatement=bTrue?factStatement(B):B[0]+': '+C[1];
+    statements.push(make('Statement I: '+aStatement+'\nStatement II: '+bStatement+'\nSelect the correct combination.',patterns.statement,aTrue?(bTrue?2:0):(bTrue?1:3),'Statement I: '+(aTrue?'True. ':'False. ')+factStatement(A)+' Statement II: '+(bTrue?'True. ':'False. ')+factStatement(B),'statement-based'));
+  }
+  reasons.forEach(([a,r,exp])=>ar.push(make('Assertion (A): '+a+'.\nReason (R): '+r+'.',patterns.assertion,0,exp,'assertion-reason')));
+  for(let i=0;i<6;i++){
+    const A=facts[(2+i*2)%17],B=facts[(9+i)%17],C=facts[(13+i)%17];
+    const aTrue=i%2===0;
+    ar.push(make('Assertion (A): '+(aTrue?factStatement(A):A[0]+': '+C[1])+'\nReason (R): '+(aTrue?B[0]+': '+A[1]:factStatement(B)),patterns.assertion,aTrue?2:3,'Assertion: '+(aTrue?'True. ':'False. ')+factStatement(A)+' Reason: '+(aTrue?'False. ':'True. ')+factStatement(B),'assertion-reason'));
+  }
+  const visual=figures.map((value,i)=>{
+    const [left,answer,right]=value.split('|');
+    const distractors=facts.map(f=>f[0]).filter(x=>![answer,left,right].includes(x));
+    const wrong=[i,(i+5)%distractors.length,(i+10)%distractors.length].map(n=>distractors[n]);
+    return make('Study the schematic and identify the missing label X. ('+left+' / '+right+')',[answer,...wrong],0,'The missing label is '+answer+'. '+left+' -> '+answer+' -> '+right+'.','diagram-based',{kind:'label-sequence',nodes:[left,'X',right]});
+  });
+  const normalized=q=>q.question.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const used=new Set();
+  const take=(pool,count)=>{
+    const out=[];
+    for(const q of pool) {
+      if(out.length>=count)break;
+      if(!q || !q.question || !q.explanation || !Array.isArray(q.options) || q.options.length!==4 || new Set(q.options).size!==4 || !Number.isInteger(q.correctIndex) || q.correctIndex<0 || q.correctIndex>3)continue;
+      const key=normalized(q);
+      if(used.has(key))continue;
+      used.add(key);out.push(q);
+    }
+    return out;
+  };
+  const recent=supplied.slice().sort((a,b)=>b.year-a.year || a.sourceQuestionNumber-b.sourceQuestionNumber);
+  const m=recent.filter(q=>q.pattern==='moderate');
+  const easy=take([...recent.filter(q=>q.pattern==='single-answer'),...originalEasy],20);
+  const matched=take([...m.filter(q=>/match/i.test(q.question)),...matches],5);
+  const moderate=take([...m.filter(q=>!/match/i.test(q.question)),...statements],10);
+  const diagram=take(visual,5);
+  const assertions=take([...recent.filter(q=>q.pattern==='assertion-reason'),...ar],5);
+  const groups=[['Easy',easy],['Moderate',matched.concat(moderate)],['Advanced',diagram.concat(assertions)]];
+  return groups.flatMap(([tier,items])=>items.map(q=>({...q,tier}))).map((q,i)=>({...q,id:'chapter-exam-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+(i+1),order:i+1}));
+}
+
+// Assemble each Rank Booster paper only from its declared syllabus.
+// Prefer the five most recent annual exam cohorts supplied by the owner.
+// Original questions fill gaps; preserve private source metadata.
+export function buildRankBoosterBank(group, byChapter = {}) {
+  const quotas = [40,10,20,10,10];
+  const ranges = [[0,20],[20,25],[25,35],[35,40],[40,45]];
+  const hash = value => Array.from(String(value)).reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,7);
+  const key = q => (q.question+'|'+q.options.slice().sort().join('|')).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const used = new Set();
+  const rows = group.chapters.map(c => {
+    const recent=(byChapter[c.title] || []).filter(q=>q.year>=2022 && q.year<=2026 && q.origin==='user-uploaded-exam');
+    return {title:c.title, mixed:buildChapterTestBank(c.title,recent), original:buildChapterTestBank(c.title)};
+  });
+  if (!rows.length || rows.some(r=>r.mixed.length!==45 || r.original.length!==45)) return [];
+  const selected=[];
+  for (let category=0;category<quotas.length;category++) {
+    const [start,end]=ranges[category];
+    const buckets=rows.map(r=>{
+      const pool=[...r.mixed.slice(start,end),...r.original.slice(start,end)];
+      if(category===3) pool.push(...chapterQuiz(r.title).filter(q=>q.pattern==='diagram-based'));
+      const distinct=new Map();
+      pool.forEach(q=>{if(!distinct.has(key(q))) distinct.set(key(q),q);});
+      return Array.from(distinct.values()).sort((a,b)=>{
+        const sourceRank=q=>q.origin==='user-uploaded-exam'?0:1;
+        return sourceRank(a)-sourceRank(b) || (b.year||0)-(a.year||0) || hash(group.id+'|'+key(a))-hash(group.id+'|'+key(b));
+      });
+    });
+    // Rotate the starting chapter for each paper/category, and distribute
+    // selections by round robin so full-syllabus mocks cover every chapter.
+    let cursor=hash(group.id+'|'+category)%rows.length, remaining=quotas[category], idle=0;
+    while(remaining && idle<rows.length) {
+      const index=cursor++%rows.length, bucket=buckets[index];
+      let q;
+      while(bucket.length && !q) {
+        const candidate=bucket.shift(), signature=key(candidate);
+        if(!used.has(signature)){used.add(signature);q=candidate;}
+      }
+      if(!q){idle++;continue;}
+      idle=0; remaining--;
+      selected.push({...q,topicTitle:rows[index].title,tier:category===0?'Easy':category<=2?'Moderate':'Advanced',
+        rankCategory:['single','matching','statement','diagram','assertion'][category],rankGroup:group.id});
+    }
+    if(remaining) return [];
+  }
+  return selected.map((q,i)=>({...q,id:'rank-'+group.id+'-'+(i+1),order:i+1}));
+}

@@ -118,11 +118,8 @@ export default function QuizRunner({ set, mode = 'paper', backTo, backLabel }) {
               <button type="button" className="ap-btn ap-btn--primary" onClick={() => setIndex(index + 1)}>
                 Next question
               </button>
-            ) : (
-              <button type="button" className="ap-btn ap-btn--accent" onClick={finish}>
-                See my score
-              </button>
-            )}
+            ) : null}
+            <button type="button" className="ap-btn ap-btn--accent" onClick={finish}>Submit quiz</button>
           </div>
         </>
       )}

@@ -5,7 +5,7 @@ import CELL_TOPICS from '../data/cellTopics.json';
 import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
 import { COLLECTIONS } from './model';
 import { chapterQuiz } from '../data/neetChapterQuizBank';
-import { mostExpectedPartCount } from './catalogTracks';
+import { mostExpectedPartCount, PYQ_EXAM_SESSIONS } from './catalogTracks';
 import { schoolImportGroups } from './schoolCurriculum';
 
 export function canUseLocalPreview(hasDatabase, hostname) {
@@ -92,6 +92,12 @@ export function buildLocalPreview({ forLegacyImport = false } = {}) {
       subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id, ...(!forLegacyImport && course.coverUrl ? { coverUrl: course.coverUrl } : {}), ...(!forLegacyImport && course.access ? { catalogType: course.access } : {}), ...(!forLegacyImport && course.newSeries ? { newSeries: true } : {}) });
   }
   if (!forLegacyImport) {
+    const pyqSubject = 'preview-neet-pyq-series-biology';
+    PYQ_EXAM_SESSIONS.forEach((session,index)=>{
+      const id = pyqSubject + '-exam-' + session.id;
+      data.chapters.push({id, classId:'neet',subjectId:pyqSubject,title:session.title,number:index+1,order:index+1,status:'published',demo:true});
+      data.topics.push({id:id+'-paper',classId:'neet',subjectId:pyqSubject,chapterId:id,title:session.title+' - Biology paper',difficulty:'Easy',order:1,status:'published',demo:true,description:'Verified PYQ questions and paper awaiting publication.'});
+    });
     const testSubject = 'preview-neet-chapter-tests-biology';
     const first11 = data.chapters.find(c=>c.subjectId===testSubject && c.grade===11 && c.number===1);
     const first12 = data.chapters.find(c=>c.subjectId===testSubject && c.grade===12 && c.number===1);

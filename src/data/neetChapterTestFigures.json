@@ -1,0 +1,226 @@
+{
+  "The Living World": [
+    "Kingdom|Phylum|Class",
+    "Class|Order|Family",
+    "Family|Genus|Species",
+    "Identification|Nomenclature|Classification",
+    "Genus name|Specific epithet|Binomial name"
+  ],
+  "Biological Classification": [
+    "Monera|Cyanobacteria|Photosynthesis",
+    "Chitin cell wall|Fungi|Absorptive nutrition",
+    "Siliceous wall|Diatom|Diatomaceous earth",
+    "Ascomycetes|Ascus|Ascospores",
+    "Basidiomycetes|Basidium|Basidiospores"
+  ],
+  "Plant Kingdom": [
+    "Moss spore|Protonema|Leafy gametophyte",
+    "Microsporangium|Microspores|Male gametophyte",
+    "Megasporangium|Megaspores|Female gametophyte",
+    "Fern spore|Prothallus|Gametes",
+    "Algal body|Holdfast|Attachment to substratum"
+  ],
+  "Animal Kingdom": [
+    "Spongocoel water flow|Choanocyte|Particle capture",
+    "Cnidocyte|Nematocyst|Stinging and capture",
+    "Flame cell|Excretory tubule|Excretory pore",
+    "Arthropod body cavity|Malpighian tubule|Hindgut",
+    "Echinoderm madreporite|Water vascular system|Tube feet"
+  ],
+  "Morphology of Flowering Plants": [
+    "Root apex|Root cap|Protection",
+    "Leaf attachment|Petiole|Lamina",
+    "Dicot embryo|Cotyledons|Stored food",
+    "Hypogynous flower|Superior ovary|Whorls below ovary",
+    "Epigynous flower|Inferior ovary|Whorls above ovary"
+  ],
+  "Anatomy of Flowering Plants": [
+    "Root cortex|Endodermis|Pericycle",
+    "Xylem|Vascular cambium|Phloem",
+    "Stomatal pore|Guard cells|Epidermis",
+    "Dicot leaf upper epidermis|Palisade mesophyll|Spongy mesophyll",
+    "Meristem at shoot tip|Apical meristem|Primary elongation"
+  ],
+  "Structural Organisation in Animals": [
+    "Epithelial cell apex|Cilia|Movement of mucus",
+    "Neuron dendrites|Cell body|Axon",
+    "Cardiac muscle cells|Intercalated discs|Coordinated contraction",
+    "Skeletal muscle|Tendon|Bone",
+    "Adipose tissue|Adipocyte|Fat droplet"
+  ],
+  "Cell: The Unit of Life": [
+    "Nucleolus|Ribosomal subunits|Cytoplasmic ribosome",
+    "Rough ER|Golgi apparatus|Secretory vesicle",
+    "Mitochondrial outer membrane|Inner membrane|Matrix",
+    "Chloroplast envelope|Stroma|Grana",
+    "Plasma membrane|Phospholipid bilayer|Selective barrier"
+  ],
+  "Biomolecules": [
+    "Amino acid + amino acid|Peptide bond|Dipeptide",
+    "Base + pentose|Nucleoside|Nucleotide after phosphate addition",
+    "Glucose monomer|Glycosidic bond|Polysaccharide",
+    "Glycerol + fatty acids|Ester bonds|Triglyceride",
+    "Enzyme + substrate|Enzyme-substrate complex|Product + enzyme"
+  ],
+  "Cell Cycle and Cell Division": [
+    "G1|S phase|G2",
+    "Condensation|Metaphase|Chromatid separation",
+    "Leptotene|Zygotene|Pachytene",
+    "Pachytene|Diplotene|Diakinesis",
+    "Mitosis nuclear division|Cytokinesis|Two daughter cells"
+  ],
+  "Photosynthesis in Higher Plants": [
+    "Light + water|Photosystem II|Oxygen evolution",
+    "P680|Electron transport chain|P700",
+    "Thylakoid lumen H+|ATP synthase|Stroma",
+    "RuBP + CO2|3-phosphoglycerate|Triose phosphate",
+    "PEP + CO2|Oxaloacetate|C4 acid"
+  ],
+  "Respiration in Plants": [
+    "Glucose|Glycolysis|Pyruvate",
+    "Pyruvate|Acetyl CoA|Citric acid cycle",
+    "Acetyl CoA + oxaloacetate|Citrate|Isocitrate",
+    "NADH|Electron transport chain|Oxygen reduction",
+    "Pyruvate in yeast|Acetaldehyde|Ethanol"
+  ],
+  "Plant Growth and Development": [
+    "Seed water uptake|Germination|Seedling",
+    "Cell division|Elongation|Maturation",
+    "Shoot apex removed|Reduced auxin|Lateral bud growth",
+    "Dormant seed|Gibberellin|Germination",
+    "Water stress|Abscisic acid|Stomatal closure"
+  ],
+  "Breathing and Exchange of Gases": [
+    "Nasal cavity|Pharynx|Larynx",
+    "Trachea|Bronchi|Bronchioles",
+    "Bronchioles|Alveoli|Pulmonary capillaries",
+    "Diaphragm contracts|Thoracic volume increases|Pressure falls",
+    "Oxygenated lung blood|Oxyhaemoglobin|Oxygen release in tissues"
+  ],
+  "Body Fluids and Circulation": [
+    "Right atrium|Tricuspid valve|Right ventricle",
+    "Left atrium|Bicuspid valve|Left ventricle",
+    "Right ventricle|Pulmonary artery|Lungs",
+    "Pulmonary veins|Left atrium|Left ventricle",
+    "SA node|AV node|Bundle of His"
+  ],
+  "Excretory Products and Their Elimination": [
+    "Afferent arteriole|Glomerulus|Efferent arteriole",
+    "Bowman's capsule|Proximal convoluted tubule|Loop of Henle",
+    "Descending limb|Loop bend|Ascending limb",
+    "Distal convoluted tubule|Collecting duct|Renal pelvis",
+    "Renal pelvis|Ureter|Urinary bladder"
+  ],
+  "Locomotion and Movement": [
+    "Motor neuron|Neuromuscular junction|Skeletal muscle fibre",
+    "Ca2+ release|Troponin binding|Actin sites exposed",
+    "Actin exposed|Myosin cross-bridge|Filament sliding",
+    "Joint between atlas and axis|Pivot joint|Rotation",
+    "Scapula|Shoulder ball-and-socket joint|Humerus"
+  ],
+  "Neural Control and Coordination": [
+    "Dendrites|Cell body|Axon",
+    "Sensory receptor|Afferent neuron|Spinal cord",
+    "Spinal cord|Efferent neuron|Effector",
+    "Presynaptic terminal|Synaptic cleft|Postsynaptic membrane",
+    "Myelin sheath segments|Node of Ranvier|Saltatory conduction"
+  ],
+  "Chemical Coordination and Integration": [
+    "Hypothalamus|Anterior pituitary|Target gland",
+    "Pancreatic beta cells|Insulin|Glucose uptake",
+    "Low blood calcium|Parathyroid hormone|Increased blood calcium",
+    "High blood osmolarity|ADH|Water reabsorption",
+    "Thyroid follicle|Thyroxine|Metabolic regulation"
+  ],
+  "Sexual Reproduction in Flowering Plants": [
+    "Pollen mother cell|Microspore tetrad|Pollen grains",
+    "Megaspore mother cell|Functional megaspore|Embryo sac",
+    "Stigma|Style|Ovary",
+    "Egg + male gamete|Zygote|Embryo",
+    "Polar nuclei + male gamete|Primary endosperm nucleus|Endosperm"
+  ],
+  "Human Reproduction": [
+    "Spermatogonium|Primary spermatocyte|Secondary spermatocyte",
+    "Secondary spermatocyte|Spermatid|Spermatozoon",
+    "Seminiferous tubules|Epididymis|Vas deferens",
+    "Primary oocyte|Secondary oocyte|Ovum",
+    "Zygote|Morula|Blastocyst"
+  ],
+  "Reproductive Health": [
+    "Sperm duct|Vasectomy|Blocked sperm transport",
+    "Oviduct|Tubectomy|Blocked ovum transport",
+    "Copper IUD|Reduced sperm motility|Reduced fertilization",
+    "Oocyte + sperm in vitro|Zygote|Embryo transfer",
+    "Sperm directly injected into ovum|ICSI|Fertilized ovum"
+  ],
+  "Principles of Inheritance and Variation": [
+    "AA x aa|Aa F1|3:1 F2 phenotype",
+    "Aa x aa|Test cross|1:1 genotype ratio",
+    "Red x white snapdragon|Pink F1|1:2:1 F2 phenotype",
+    "Father X and Y|XY offspring|Male child",
+    "Linked genes|Crossing over|Recombinant gametes"
+  ],
+  "Molecular Basis of Inheritance": [
+    "DNA|Transcription|RNA",
+    "mRNA|Translation|Polypeptide",
+    "DNA template|DNA polymerase|New DNA strand",
+    "Initiator codon|AUG|Methionine",
+    "Lac promoter|Operator|Structural genes"
+  ],
+  "Evolution": [
+    "Ancestral vertebrate limb|Divergent evolution|Different functions",
+    "Unrelated lineages|Convergent evolution|Similar functions",
+    "Small founding group|Founder effect|Changed allele frequencies",
+    "Variation|Natural selection|Differential reproduction",
+    "One ancestor|Adaptive radiation|Many ecological niches"
+  ],
+  "Human Health and Disease": [
+    "Pathogen antigen|B lymphocyte|Antibody",
+    "Primary infection|Memory cells|Secondary immune response",
+    "HIV|Helper T cells|Impaired adaptive immunity",
+    "Mosquito bite|Sporozoite|Liver stage",
+    "Allergen|Mast cell|Histamine release"
+  ],
+  "Microbes in Human Welfare": [
+    "Milk|Lactic acid bacteria|Curd",
+    "Sugar solution|Yeast fermentation|Ethanol",
+    "Primary sewage effluent|Aeration tank|Activated sludge",
+    "Anaerobic sludge|Methanogens|Biogas",
+    "Rhizobium|Legume root nodule|Nitrogen fixation"
+  ],
+  "Biotechnology: Principles and Processes": [
+    "Genomic DNA|Restriction endonuclease|DNA fragments",
+    "Insert DNA + vector|DNA ligase|Recombinant DNA",
+    "Recombinant plasmid|Transformation|Bacterial host",
+    "DNA template|PCR amplification|Many copies",
+    "DNA fragments|Gel electrophoresis|Separated bands"
+  ],
+  "Biotechnology and Its Applications": [
+    "Human insulin gene|Recombinant bacteria|Insulin protein",
+    "Bt protoxin|Insect gut activation|Insect death",
+    "Target mRNA + dsRNA|RNA interference|Reduced translation",
+    "Functional ADA gene|Modified lymphocytes|Therapeutic cells",
+    "Gene for human protein|Transgenic animal|Human therapeutic protein"
+  ],
+  "Organisms and Populations": [
+    "Births|Natality|Population increases",
+    "Deaths|Mortality|Population decreases",
+    "Unlimited resources|Exponential growth|J-shaped curve",
+    "Limited resources|Logistic growth|Carrying capacity",
+    "Species A benefits + B harmed|Parasitism|Host-parasite interaction"
+  ],
+  "Ecosystem": [
+    "Sunlight|Producer|Primary consumer",
+    "Producer|Herbivore|Carnivore",
+    "Dead organic matter|Fragmentation|Smaller detritus",
+    "Gross primary productivity|Respiration subtraction|Net primary productivity",
+    "Detritus|Decomposition|Inorganic nutrients"
+  ],
+  "Biodiversity and Conservation": [
+    "Variation within species|Genetic diversity|Differing genotypes",
+    "Number of species|Species richness|Community diversity",
+    "Habitat destruction|Fragmentation|Isolated populations",
+    "Natural habitat|In situ conservation|Protected area",
+    "Outside natural habitat|Ex situ conservation|Seed bank"
+  ]
+}
