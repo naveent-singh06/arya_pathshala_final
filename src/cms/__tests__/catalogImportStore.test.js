@@ -50,7 +50,7 @@ test('approved course publication preserves existing records and only edits the 
   for (const series of SCHOOL_SERIES) records.set(`batches/${schoolBatchId(series)}`, { importSource: SCHOOL_SOURCE, name: `Existing ${series.name}`, status: 'published', subjectIds: ['original-subject'], createdBy: 'original-admin' });
   records.set('topics/old-neet', { title: 'Existing NEET material' });
   const first = await publishApprovedCourseUpdates(admin);
-  expect(first).toMatchObject({ created: 132, updated: 8, skipped: 0, total: 140 });
+  expect(first).toMatchObject({ created: 2796, updated: 8, skipped: 0, total: 2804 });
   expect(records.get('topics/old-neet')).toEqual({ title: 'Existing NEET material' });
   for (const series of SCHOOL_SERIES) {
     const record = records.get(`batches/${schoolBatchId(series)}`);
@@ -58,7 +58,7 @@ test('approved course publication preserves existing records and only edits the 
     expect(record.coverUrl).toMatch(/^https:\/\/arya-pathshala-final\.vercel\.app\/assets\/Class_/);
   }
   const second = await publishApprovedCourseUpdates(admin);
-  expect(second).toEqual({ created: 0, updated: 0, skipped: 140, total: 140 });
+  expect(second).toEqual({ created: 0, updated: 0, skipped: 2804, total: 2804 });
 });
 
 test('approved course updates cannot run with a student account', async () => {

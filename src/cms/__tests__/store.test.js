@@ -52,3 +52,16 @@ describe('loading never hangs and never lies', () => {
     expect(describeError({ code: 'not-found' })).toMatch(/not found/i);
   });
 });
+
+test('student catalog defers the question collection; active topic query reads only questions', async () => {
+  mockGetDocs.mockReset();
+  mockGetDocs.mockResolvedValue(snap([], false));
+  const { loadPublishedQuestions } = require('../store');
+  const data = await loadContent({admin:false,deferQuestions:true});
+  expect(data.questions).toEqual([]);
+  expect(mockGetDocs.mock.calls.some(([ref])=>ref.name==='questions')).toBe(false);
+  mockGetDocs.mockClear();
+  await loadPublishedQuestions(['topic-a']);
+  expect(mockGetDocs).toHaveBeenCalledTimes(1);
+  expect(mockGetDocs.mock.calls[0][0].name).toBe('questions');
+});

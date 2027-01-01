@@ -36,7 +36,7 @@ export default function SchoolImport() {
     <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /> Publish these eight NCERT One Shot batch outlines.</label>
     <div><button className="ap-btn ap-btn--primary" type="button" disabled={!confirmed || busy || content.status !== 'ready'} onClick={publish}>{busy ? 'Publishing school courses…' : 'Publish NCERT One Shot courses'}</button></div>
     <h3>Publish reviewed NEET chapter series and school covers</h3>
-    <p>Creates One Shot and FastTrack Biology chapter outlines for Classes 11 and 12, and updates only the cover image on the eight existing Class 9 and Class 10 batches. No existing chapters, videos, or student records are overwritten.</p>
+    <p>Creates the five NEET chapter series including Most Expected parts and both test-series outlines. Adds original NCERT-aligned practice questions (not verified PYQs), and checks the eight school covers. Teacher test papers and PDFs are not fabricated. No existing chapters, videos, quizzes or student records are overwritten.</p>
     <label><input type="checkbox" checked={updatesConfirmed} disabled={busy} onChange={e => setUpdatesConfirmed(e.target.checked)} /> Apply the approved course update.</label>
     <div><button className="ap-btn ap-btn--primary" type="button" disabled={!updatesConfirmed || busy || content.status !== 'ready'} onClick={publishUpdates}>Publish approved course updates</button></div>
     {updatesDone && <Notice kind="ok">Approved course updates published successfully.</Notice>}

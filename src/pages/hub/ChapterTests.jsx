@@ -1,0 +1,144 @@
+import React, { useState } from 'react';
+import { ClipboardList, FileText } from 'lucide-react';
+import { EmptyState } from '../../components/learn/shared';
+import { parseDrive } from '../../cms/drive';
+import { usePublishedQuestions } from '../../cms/hooks';
+
+export function chapterQuestions(chapter) {
+  return (chapter.topics || []).flatMap(topic => (topic.questions || [])
+    .filter(q => ['practice', 'quiz', undefined].includes(q.set) && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < 4)
+    .map(q => ({ ...q, topicTitle: topic.title, topicId: topic.id })));
+}
+
+export function testResult(questions, answers) {
+  const correct = questions.filter(q => answers[q.id] === q.correctIndex).length;
+  const wrong = questions.filter(q => answers[q.id] !== undefined && answers[q.id] !== q.correctIndex).length;
+  const unanswered = questions.length - correct - wrong;
+  const percent = questions.length ? Math.round(correct * 100 / questions.length) : 0;
+  return { correct, wrong, unanswered, percent, marks: correct * 4 - wrong, maxMarks: questions.length * 4,
+    rating: percent >= 80 ? 'Very good' : percent >= 60 ? 'Good' : percent >= 40 ? 'Average' : 'Poor' };
+}
+
+export function ChapterExam({ chapter, questions, onFinish }) {
+  const [answers, setAnswers] = useState({});
+  const [index, setIndex] = useState(0);
+  const [done, setDone] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const result = testResult(questions, answers);
+  if (!questions.length) return <EmptyState title="Test coming soon">Your teacher has not published the questions for this chapter yet.</EmptyState>;
+  const q = questions[index];
+  async function submit() {
+    if (saving || done) return;
+    setSaving(true);
+    try { await onFinish?.(result); } catch (e) { setSaveError(true); }
+    finally { setDone(true); setSaving(false); setConfirm(false); }
+  }
+  if (done) return <section className="ap-card ap-panel ap-stack" aria-label="Test result">
+    <h2>Test result: {chapter.title}</h2>
+    <p role="status"><strong>{result.rating}</strong> · {result.percent}% correct · {result.marks}/{result.maxMarks} marks</p>
+    <p>{result.correct} correct · {result.wrong} incorrect · {result.unanswered} unanswered</p>
+    <p className="ap-muted">Rank: unavailable until verified comparative student results are available.</p>
+    {saveError && <p role="alert">Result could not be saved to your account. Your score is displayed here.</p>}
+    <h3>Feedback and improvement</h3>
+    {result.correct === questions.length ? <p>Excellent work! Keep revising and practise timed questions.</p> : <><p>Review the following questions and the concepts you missed. Focus on accuracy before speed.</p>
+      <ol>{questions.filter(item => answers[item.id] !== item.correctIndex).map(item => <li key={item.id}><strong>{item.topicTitle}: {item.question}</strong><p>Your answer: {answers[item.id] === undefined ? 'Not answered' : item.options[answers[item.id]]}. Correct answer: {item.options[item.correctIndex]}.</p>{item.explanation && <p>{item.explanation}</p>}</li>)}</ol></>}
+    <button className="ap-btn ap-btn--ghost" onClick={() => {setAnswers({});setIndex(0);setDone(false);setSaveError(false);}}>Retake test</button>
+  </section>;
+  return <section className="ap-card ap-panel ap-stack" aria-label="Chapter test">
+    <h2>{chapter.title} – Test</h2>
+    <p className="ap-muted">+4 correct, −1 incorrect, 0 unanswered. Answers and explanations appear after submission.</p>
+    <p aria-live="polite">Question {index + 1} of {questions.length} · {Object.keys(answers).length} answered</p>
+    <fieldset className="ap-question"><legend>{q.question}</legend>
+      {q.options.map((option,n) => <label key={n} className={'ap-option' + (answers[q.id] === n ? ' is-chosen' : '')}>
+        <input type="radio" name={'test-'+q.id} checked={answers[q.id] === n} onChange={() => {setAnswers(old => ({...old, [q.id]:n}));setConfirm(false);}} /> {String.fromCharCode(65+n)}. {option}
+      </label>)}
+    </fieldset>
+    <div className="ap-row ap-row--wrap">{questions.map((item,n) => <button type="button" key={item.id} className={'ap-btn ap-btn--sm '+(answers[item.id] !== undefined ? 'ap-btn--primary' : 'ap-btn--ghost')} aria-label={'Go to question '+(n+1)} aria-current={index===n?'step':undefined} onClick={() => {setIndex(n);setConfirm(false);}}>{n+1}</button>)}</div>
+    <div className="ap-row ap-row--wrap"><button className="ap-btn ap-btn--ghost" disabled={index===0} onClick={()=>{setIndex(index-1);setConfirm(false);}}>Previous</button><button className="ap-btn ap-btn--ghost" disabled={index===questions.length-1} onClick={()=>{setIndex(index+1);setConfirm(false);}}>Next</button><button className="ap-btn ap-btn--primary" disabled={saving} onClick={()=>setConfirm(true)}>Submit test</button></div>
+    {confirm && <div role="alert" className="ap-stack"><p>Submit now? {result.unanswered} question(s) unanswered. You cannot change answers after submission.</p><div className="ap-row"><button className="ap-btn ap-btn--primary" disabled={saving} onClick={submit}>{saving?'Submitting…':'Confirm submission'}</button><button className="ap-btn ap-btn--ghost" disabled={saving} onClick={()=>setConfirm(false)}>Continue test</button></div></div>}
+  </section>;
+}
+
+function TestPaper({chapter, questions, localPreview}) {
+  const resources = chapter.topics.flatMap(t => t.resources || []).filter(r => r.type === 'Sample Papers' || r.type === 'DPP / Practice PDF');
+  const pdfs = resources.map(r => {
+    const drive = parseDrive(r.driveUrl);
+    if (drive.ok && drive.kind === 'file') return {id:r.id,title:r.title,src:drive.previewUrl};
+    try { const url = new URL(r.externalUrl); if(url.protocol === 'https:' && /\.pdf$/i.test(url.pathname)) return {id:r.id,title:r.title,src:url.href+'#toolbar=0&navpanes=0'}; } catch(e) { /* Unpublished or invalid link. */ }
+    return null;
+  }).filter(Boolean);
+  if (pdfs.length) return <section className="ap-card ap-panel ap-stack" aria-label="Test PDF"><h2>{chapter.title} – Test PDF</h2>{pdfs.map(p=><div key={p.id}><h3>{p.title}</h3><iframe title={p.title} src={p.src} style={{width:'100%',minHeight:560,border:0}} /></div>)}</section>;
+  if (localPreview && questions.length) return <section className="ap-card ap-panel ap-stack" aria-label="Test PDF preview"><h2>{chapter.title} – Question paper preview</h2><p className="ap-muted">Local preview only. A teacher PDF can be added in Admin → Notes &amp; PDFs → Sample Papers. No download button.</p>{questions.map((q,i)=><div key={q.id}><strong>{i+1}. {q.question}</strong><ol type="A">{q.options.map((o,n)=><li key={n}>{o}</li>)}</ol></div>)}</section>;
+  return <EmptyState title="Test PDF coming soon">The teacher has not published a viewable test PDF for this chapter.</EmptyState>;
+}
+
+export default function ChapterTests({chapters, localPreview, progressActions, questionsDeferred}) {
+  const [active, setActive] = useState(null);
+  const chapter = active && chapters.find(c=>c.id===active.id);
+  const fetched = usePublishedQuestions(chapter ? chapter.topics.map(t=>t.id) : [], !!questionsDeferred && active?.mode === 'test');
+  if (chapter) {
+    const questions = chapterQuestions(questionsDeferred ? { ...chapter, topics: chapter.topics.map(t=>({...t,questions:fetched.questions.filter(q=>q.topicId===t.id)})) } : chapter);
+    return <div className="ap-stack"><button type="button" className="ap-btn ap-btn--ghost" onClick={()=>setActive(null)}>Back to chapter tests</button>
+      {active.mode==='test' && questionsDeferred && fetched.status !== 'ready' ? <QuestionLoad state={fetched}/> : active.mode==='test' ? <ChapterExam key={chapter.id} chapter={chapter} questions={questions} onFinish={async result => { if (!progressActions) return; const topic = chapter.topics[0]; if(topic) await progressActions.recordAttempt(topic.id, result.correct, questions.length, 'quiz'); }} /> : <TestPaper chapter={chapter} questions={questions} localPreview={localPreview} />}</div>;
+  }
+  return <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" aria-label="Chapter-wise test series"><thead><tr><th scope="col">Chapter</th><th scope="col">Test</th><th scope="col">Test PDF</th></tr></thead><tbody>
+    {chapters.map(c=><tr key={c.id}><th scope="row">Chapter {c.number}: {c.title}</th><td><button type="button" className="ap-btn ap-btn--sm ap-btn--primary" aria-label={'Test: '+c.title} onClick={()=>setActive({id:c.id,mode:'test'})}><ClipboardList size={16} aria-hidden="true"/> Test</button></td><td><button type="button" className="ap-btn ap-btn--sm ap-btn--ghost" aria-label={'Test PDF: '+c.title} onClick={()=>setActive({id:c.id,mode:'pdf'})}><FileText size={16} aria-hidden="true"/> View PDF</button></td></tr>)}
+  </tbody></table></div></section>;
+}
+
+export const UNIT_TEST_PLAN = [
+  { name: 'Diversity in Living World', grade: 11, numbers: [1,2,3] },
+  { name: 'Structural Organisation in Plants', grade: 11, numbers: [5,6] },
+  { name: 'Animal Kingdom and Animal Tissues', grade: 11, numbers: [4,7] },
+  { name: 'Cell Biology', grade: 11, numbers: [8,9,10] },
+  { name: 'Plant Physiology', grade: 11, numbers: [11,12,13] },
+  { name: 'Human Physiology – I', grade: 11, numbers: [14,15,16] },
+  { name: 'Human Physiology – II', grade: 11, numbers: [17,18,19] },
+  { name: 'Reproduction', grade: 12, numbers: [1,2,3] },
+  { name: 'Genetics and Evolution', grade: 12, numbers: [4,5,6] },
+  { name: 'Human Welfare', grade: 12, numbers: [7,8] },
+  { name: 'Biotechnology', grade: 12, numbers: [9,10] },
+  { name: 'Ecology', grade: 12, numbers: [11,12,13] },
+];
+
+export function buildUnitTests(chapters) {
+  const groups = [];
+  const basics = UNIT_TEST_PLAN.map((unit,i) => ({...unit,id:'unit-'+(i+1),number:i+1,
+    chapters: unit.numbers.map(n=>chapters.find(c=>Number(c.grade)===unit.grade && Number(c.number)===n)).filter(Boolean)}));
+  basics.forEach((unit,i)=>{
+    groups.push(unit);
+    if((i+1)%3===0){
+      const units=basics.slice(i-2,i+1);
+      groups.push({id:'review-'+((i+1)/3),name:'Review Test '+((i+1)/3),review:true,from:i-1,to:i+1,chapters:units.flatMap(u=>u.chapters)});
+    }
+    if (i === basics.length-1) groups.push({id:'full-12',name:'Class 12 Full Syllabus Test',full:true,chapters:basics.filter(u=>u.grade===12).flatMap(u=>u.chapters)});
+    if (i === 6) groups.push({id:'full-11',name:'Class 11 Full Syllabus Test',full:true,chapters:basics.filter(u=>u.grade===11).flatMap(u=>u.chapters)});
+  });
+  const allChapters = chapters.filter(c=>[11,12].includes(Number(c.grade))).slice().sort((a,b)=>Number(a.grade)-Number(b.grade)||Number(a.number)-Number(b.number));
+  for(let n=1;n<=8;n++) groups.push({id:'full-mock-'+n,name:'Mock Test '+n,full:true,mock:true,chapters:allChapters});
+  return groups;
+}
+
+export function UnitTests({chapters, localPreview, questionsDeferred}) {
+  const [active,setActive]=useState(null);
+  const groups=buildUnitTests(chapters);
+  const group=active && groups.find(g=>g.id===active.id);
+  const fetched = usePublishedQuestions(group && !group.mock ? group.chapters.flatMap(c=>c.topics.map(t=>t.id)) : [], !!questionsDeferred && !!group && !group.mock && active?.mode === 'test');
+  if(group) {
+    const title=(group.review || group.full) ? group.name : 'Test '+group.number+' – '+group.name;
+    const combined={id:group.id,title,topics:group.mock ? [] : group.chapters.flatMap(c=>c.topics || [])};
+    const questions=group.mock ? [] : chapterQuestions(questionsDeferred ? {...combined,topics:combined.topics.map(t=>({...t,questions:fetched.questions.filter(q=>q.topicId===t.id)}))} : combined);
+    return <div className="ap-stack"><button type="button" className="ap-btn ap-btn--ghost" onClick={()=>setActive(null)}>Back to test syllabus</button>
+      {active.mode==='test' && questionsDeferred && !group.mock && fetched.status !== 'ready' ? <QuestionLoad state={fetched}/> : active.mode==='test' ? <ChapterExam key={group.id} chapter={combined} questions={questions}/> : <TestPaper chapter={combined} questions={questions} localPreview={localPreview}/>}
+    </div>;
+  }
+  return <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" aria-label="Rank Booster test syllabus"><thead><tr><th scope="col">Syllabus</th><th scope="col">Test</th><th scope="col">Test PDF</th></tr></thead><tbody>
+    {groups.map(g=><tr key={g.id} className={g.review?'ap-review-test':g.full && !g.mock?'ap-complete-test':undefined}><th scope="row" style={g.review?{background:'rgba(245,158,11,.12)'}:undefined}><strong>{g.mock ? 'Complete Biology' : g.id === 'full-12' ? 'Complete Class 12' : g.id === 'full-11' ? 'Complete Class 11' : g.review ? g.name+' (Tests '+g.from+'–'+g.to+')' : g.name}</strong>{g.full ? null : <ul className="ap-bullets">{g.chapters.map(c=><li key={c.id}>{c.title} <small className="ap-muted">(Class {c.grade})</small></li>)}</ul>}{g.chapters.length===0 && <small className="ap-muted">Chapter records coming soon.</small>}</th><td><button type="button" className="ap-btn ap-btn--sm ap-btn--primary" onClick={()=>setActive({id:g.id,mode:'test'})}>{(g.review || g.full)?g.name:'Test '+g.number}</button></td><td><button type="button" className="ap-btn ap-btn--sm ap-btn--ghost" aria-label={'Test PDF: '+g.name} onClick={()=>setActive({id:g.id,mode:'pdf'})}><FileText size={16} aria-hidden="true"/> View PDF</button></td></tr>)}
+  </tbody></table></div></section>;
+}
+
+function QuestionLoad({state}) {
+  return state.status === 'error' ? <EmptyState title="Questions could not load" action={<button onClick={state.retry}>Retry</button>}/> : <p role="status">Loading questions.</p>;
+}

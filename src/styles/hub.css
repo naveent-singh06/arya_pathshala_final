@@ -183,3 +183,50 @@
 .quiz-feedback { font-weight: 700; margin: 0; }
 .quiz-actions { border-top: 1px solid var(--ap-line); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 14px; }
 .quiz-result { scroll-margin-top: 16px; }
+
+/* Rank Booster test actions: warm orange with readable dark lettering. */
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-btn--primary {
+  background: #f7a928;
+  color: #17120c;
+  border: 1px solid #ce8109;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-btn--primary:hover {
+  background: #ffbb52;
+  color: #17120c;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-btn--primary:focus-visible {
+  outline: 2px solid #bd7506;
+  outline-offset: 3px;
+}
+
+.hub-sheet[aria-label="Rank Booster test syllabus"] tbody th {
+  background: #ffd08a !important;
+  color: #17120c;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] tbody th .ap-muted {
+  color: #342615;
+}
+
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-review-test th {
+  background: #dfd2ff !important;
+  color: #20133d;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-review-test th strong,
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-review-test .ap-btn--primary {
+  font-weight: 850;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-review-test .ap-btn--primary {
+  background: #b7a0ee;
+  border-color: #8068be;
+  color: #20133d;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-complete-test th {
+  background: #b9eac8 !important;
+  color: #102518;
+}
+.hub-sheet[aria-label="Rank Booster test syllabus"] .ap-complete-test .ap-btn--primary {
+  background: #8bd5a4;
+  border-color: #4e9e66;
+  color: #102518;
+  font-weight: 800;
+}

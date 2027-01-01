@@ -4,6 +4,8 @@ import { COURSES } from '../data/courses';
 import CELL_TOPICS from '../data/cellTopics.json';
 import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
 import { COLLECTIONS } from './model';
+import { chapterQuiz } from '../data/neetChapterQuizBank';
+import { mostExpectedPartCount } from './catalogTracks';
 import { schoolImportGroups } from './schoolCurriculum';
 
 export function canUseLocalPreview(hasDatabase, hostname) {
@@ -18,17 +20,32 @@ export function buildLocalPreview({ forLegacyImport = false } = {}) {
     if (forLegacyImport && course.newSeries) continue;
     const id = `preview-${course.id}`;
     const subjectIds = [];
-    const chapterSeries = ['neet-one-shot', 'neet-fast-track'].includes(course.id);
+    const chapterSeries = ['neet-one-shot', 'neet-fast-track', 'neet-chapter-tests', 'neet-rank-booster', 'neet-most-expected'].includes(course.id);
     if (chapterSeries) {
       const sid = `${id}-biology`;
       subjectIds.push(sid);
-      data.subjects.push({ id: sid, classId: 'neet', name: 'Biology', description: course.id === 'neet-fast-track' ? 'NCERT Biology Fasttrack Revision, Class 11 and 12. One revision row per chapter; resources will be published separately.' : 'NCERT Biology One Shot, Class 11 and 12. One complete chapter per lecture; resources will be published separately.', order: 1, status: 'published', demo: true });
+      data.subjects.push({ id: sid, classId: 'neet', name: 'Biology', description: course.id === 'neet-most-expected' ? 'NCERT Biology chapter-wise expected-question practice. Teacher questions and resources will be published separately.' : course.id === 'neet-rank-booster' ? 'NEET Biology unit tests, review tests and mocks.' : course.id === 'neet-chapter-tests' ? 'NCERT Biology chapter tests for Class 11 and 12. Teacher tests and PDFs are added through Admin.' : course.id === 'neet-fast-track' ? 'NCERT Biology Fasttrack Revision, Class 11 and 12. One revision row per chapter; resources will be published separately.' : 'NCERT Biology One Shot, Class 11 and 12. One complete chapter per lecture; resources will be published separately.', order: 1, status: 'published', demo: true });
       const chapterNumbers = { 11: 0, 12: 0 };
       NEET_BIOLOGY.forEach((entry, index) => {
         const number = ++chapterNumbers[entry.grade];
         const cid = `${sid}-${entry.grade}-ch${number}`;
         data.chapters.push({ id: cid, classId: 'neet', subjectId: sid, grade: entry.grade, number, title: entry.title, order: index + 1, status: 'published', demo: true });
-        data.topics.push({ id: `${cid}-${course.id === 'neet-fast-track' ? 'revision' : 'one-shot'}`, classId: 'neet', subjectId: sid, chapterId: cid, title: entry.title, order: 1, status: 'published', demo: true, description: course.id === 'neet-fast-track' ? 'Full chapter revision. Teacher lecture, quiz, DPP and notes are not published yet.' : 'Full chapter One Shot. Teacher lecture, quiz, DPP and notes are not published yet.' });
+        data.topics.push({ id: `${cid}-${course.id === 'neet-most-expected' ? 'expected-questions' : ['neet-chapter-tests','neet-rank-booster'].includes(course.id) ? 'test' : course.id === 'neet-fast-track' ? 'revision' : 'one-shot'}`, classId: 'neet', subjectId: sid, chapterId: cid, title: entry.title, order: 1, status: 'published', demo: true, description: course.id === 'neet-most-expected' ? 'Chapter-wise expected questions. Teacher resources not yet published.' : ['neet-chapter-tests','neet-rank-booster'].includes(course.id) ? 'Chapter test and question paper.' : course.id === 'neet-fast-track' ? 'Full chapter revision. Teacher lecture, quiz, DPP and notes are not published yet.' : 'Full chapter One Shot. Teacher lecture, quiz, DPP and notes are not published yet.' });
+        if (!forLegacyImport && ['neet-one-shot','neet-fast-track','neet-most-expected'].includes(course.id)) {
+          const tid=data.topics[data.topics.length-1].id;
+          chapterQuiz(entry.title).forEach((q,i)=>data.questions.push({...q,id:tid+'-practice-'+(i+1),classId:'neet',subjectId:sid,chapterId:cid,topicId:tid,status:'published',demo:true,set:'practice',type:'mcq'}));
+        }
+        if (course.id === 'neet-most-expected' && !forLegacyImport) {
+          const original = data.topics[data.topics.length - 1];
+          const count = mostExpectedPartCount(entry.title);
+          if (count > 1) {
+            original.title = entry.title + ' - Part 1';
+            original.description = 'Expected Questions Part 1. Teacher resources not yet published.';
+            for (let part = 2; part <= count; part++) {
+              data.topics.push({ ...original, id: original.id + '-part-' + part, title: entry.title + ' - Part ' + part, order: part, description: 'Expected Questions Part ' + part + '. Teacher resources not yet published.' });
+            }
+          }
+        }
       });
     }
     for (const subject of chapterSeries ? [] : course.subjects) {
@@ -73,6 +90,27 @@ export function buildLocalPreview({ forLegacyImport = false } = {}) {
     }
     data.batches.push({ id, classId: course.categoryId, name: forLegacyImport && course.id === 'neet-topic-wise' ? 'NEET Topic-wise' : course.title, description: course.description, duration: course.duration,
       subjectIds, teacherIds: [], order: data.batches.length + 1, status: 'published', demo: true, catalogKey: course.id, ...(!forLegacyImport && course.coverUrl ? { coverUrl: course.coverUrl } : {}), ...(!forLegacyImport && course.access ? { catalogType: course.access } : {}), ...(!forLegacyImport && course.newSeries ? { newSeries: true } : {}) });
+  }
+  if (!forLegacyImport) {
+    const testSubject = 'preview-neet-chapter-tests-biology';
+    const first11 = data.chapters.find(c=>c.subjectId===testSubject && c.grade===11 && c.number===1);
+    const first12 = data.chapters.find(c=>c.subjectId===testSubject && c.grade===12 && c.number===1);
+    if(first11) {
+      const t = data.topics.find(t=>t.chapterId===first11.id);
+      const questions = data.questions.filter(q=>q.id.includes('living-quiz') && q.subjectId==='preview-neet-topic-wise-biology');
+      questions.forEach((q,i)=>data.questions.push({...q,id:t.id+'-test-'+(i+1),subjectId:testSubject,chapterId:first11.id,topicId:t.id}));
+    }
+    if(first12) {
+      const t = data.topics.find(t=>t.chapterId===first12.id);
+      const questions = [
+        ['Where are pollen grains formed?', ['Stigma','Ovary','Anther','Ovule'], 2, 'Pollen grains develop inside the microsporangia of the anther.'],
+        ['What is double fertilisation?', ['Fusion of two egg cells','Syngamy and triple fusion','Pollination twice in one flower','Two pollen grains forming a zygote'], 1, 'One male gamete fuses with the egg and the other fuses with the two polar nuclei.'],
+        ['Which structure develops into the seed?', ['Ovary','Stigma','Anther','Ovule'], 3, 'After fertilisation the ovule becomes the seed and the ovary develops into the fruit.'],
+        ['Which tissue nourishes the developing embryo?', ['Endosperm','Exine','Stigma','Sepal'], 0, 'The endosperm stores nutrients that support the developing embryo.'],
+        ['What is the transfer of pollen to the stigma called?', ['Germination','Pollination','Fertilisation','Sporulation'], 1, 'Pollination is the movement of pollen from anther to stigma.']
+      ];
+      questions.forEach(([question,options,correctIndex,explanation],i)=>data.questions.push({id:t.id+'-test-'+(i+1),classId:'neet',subjectId:testSubject,chapterId:first12.id,topicId:t.id,status:'published',demo:true,set:'practice',type:'mcq',difficulty:'Easy',question,options,correctIndex,explanation,order:i+1}));
+    }
   }
   if (!forLegacyImport) schoolImportGroups().flat().forEach(entry => data[entry.collection].push({ id: entry.id, ...entry.data }));
   return data;

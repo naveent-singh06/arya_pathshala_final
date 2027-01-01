@@ -317,7 +317,7 @@ test('360/360 opens Biology chapter sheet directly from its track route and keep
   const neetData = buildLocalPreview();
   render(<HubContext.Provider value={{data:neetData,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={['/hub/neet?track=neet-topic-wise']}><Routes><Route path="/hub/:classId" element={<HubCourse/>}/><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
   expect(screen.getByRole('heading',{name:'Biology'})).toBeTruthy();
-  expect(screen.getByRole('table',{name:'The Living World topic study sheet'})).toBeTruthy();
+  expect(screen.getByRole('table',{name:'Cell: The Unit of Life topic study sheet'})).toBeTruthy();
   expect(screen.getByRole('button',{name:'Enroll in this batch'})).toBeTruthy();
   expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
   expect(screen.queryByRole('region',{name:'Chapters'})).toBeNull();
@@ -338,13 +338,13 @@ test.each(['neet-one-shot','neet-fast-track'])('%s opens a separate grade-wise s
   render(<HubContext.Provider value={{data:neetData,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={[`/hub/neet?track=${track}`]}><Routes><Route path="/hub/:classId" element={<HubCourse/>}/><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
   let sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
   expect(within(sheet).getAllByRole('row')).toHaveLength(20);
-  expect(within(sheet).getByRole('link',{name:'Chapter 1: The Living World'})).toBeTruthy();
+  expect(within(sheet).getByRole('link',{name:'The Living World'})).toBeTruthy();
   for (const name of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name})).toBeTruthy();
   expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Expand all'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:/Class 12/}));
   sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
   expect(within(sheet).getAllByRole('row')).toHaveLength(14);
-  expect(within(sheet).getByRole('link',{name:'Chapter 1: Sexual Reproduction in Flowering Plants'})).toBeTruthy();
-  expect(within(sheet).queryByRole('link',{name:'Chapter 1: The Living World'})).toBeNull();
+  expect(within(sheet).getByRole('link',{name:'Sexual Reproduction in Flowering Plants'})).toBeTruthy();
+  expect(within(sheet).queryByRole('link',{name:'The Living World'})).toBeNull();
 });

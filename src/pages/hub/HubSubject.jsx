@@ -7,14 +7,15 @@ import { useHub } from './HubContext';
 import { parseYouTube, youTubeWatchUrl } from '../../cms/youtube';
 import { batchCatalogType } from '../../cms/batchCatalog';
 import NotFound from '../NotFound';
+import ChapterTests, { UnitTests } from './ChapterTests';
 import { SCHOOL_SOURCE } from '../../cms/schoolCurriculum';
-import { batchTrackKey } from '../../cms/catalogTracks';
+import { batchTrackKey, orderTopicWiseChapters } from '../../cms/catalogTracks';
 import '../../styles/hub.css';
 
 /** Step 4: a subject's chapters as an expandable tracker (batch > subject > chapters > topics). */
 export default function HubSubject() {
   const { classId, batchId, subjectId } = useParams();
-  const { data, progress, progressActions, enrolled = [], enroll, leave, user, localPreview } = useHub();
+  const { data, progress, progressActions, enrolled = [], enroll, leave, user, localPreview, questionsDeferred } = useHub();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(() => (params.get('chapter') ? { [params.get('chapter')]: true } : {}));
@@ -26,6 +27,13 @@ export default function HubSubject() {
   const subject = batchTree.find((s) => s.id === subjectId);
   if (!batch || !course || !inBatch || !subject) return <NotFound what="subject" />;
 
+  if (classId === 'neet' && batchTrackKey(batch) === 'neet-rank-booster') return (
+    <div className="ap-stack" style={{gap:16}}>
+      <nav className="ap-crumbs" aria-label="Breadcrumb"><Link to="/hub">All courses</Link> / <Link to="/hub/neet">NEET</Link> / <span aria-current="page">{batch.name}</span></nav>
+      <PageHead title={batch.name} description="12 unit tests, 4 reviews, 2 class-wise full syllabus tests and 8 complete NEET Biology mocks." />
+      <UnitTests chapters={subject.chapters} localPreview={localPreview} questionsDeferred={questionsDeferred} />
+    </div>
+  );
   const hasGrades = classId === 'neet' && subject.chapters.some(c => c.grade === 11 || c.grade === 12);
   const linkedGrade = subject.chapters.find(c => c.id === params.get('chapter'))?.grade;
   const selectedGrade = Number(params.get('grade')) === 12 ? 12 : Number(params.get('grade')) === 11 ? 11 : linkedGrade || 11;
@@ -33,7 +41,7 @@ export default function HubSubject() {
   const needle = q.trim().toLowerCase();
   const chapterPool = hasGrades && !needle ? subject.chapters.filter(c => c.grade === selectedGrade || (!c.grade && selectedGrade === 11)) : subject.chapters;
   const filtering = !!needle;
-  const chapters = chapterPool
+  const chapters = orderTopicWiseChapters(chapterPool, batchTrackKey(batch))
     .map((c) => ({ ...c, shown: c.topics.filter((t) => (!needle || t.title.toLowerCase().includes(needle) || c.title.toLowerCase().includes(needle))) }))
     .filter((c) => c.shown.length || !needle);
   const isOpen = (c, i) => (filtering ? true : open[c.id] !== undefined ? open[c.id] : batch.importSource === SCHOOL_SOURCE || i === 0);
@@ -42,9 +50,12 @@ export default function HubSubject() {
   const bp = batchProgress(batchTree, progress);
 
   const school = batch.importSource === SCHOOL_SOURCE;
-  const chapterWise = school || (classId === 'neet' && ['neet-one-shot', 'neet-fast-track'].includes(batchTrackKey(batch)));
+  const hideChapterNumbers = classId === 'neet' && ['neet-topic-wise','neet-one-shot','neet-fast-track','neet-most-expected'].includes(batchTrackKey(batch));
+  const testSeries = classId === 'neet' && batchTrackKey(batch) === 'neet-chapter-tests';
+  const chapterWise = testSeries || school || (classId === 'neet' && ['neet-one-shot', 'neet-fast-track', 'neet-most-expected'].includes(batchTrackKey(batch)));
   const directChapterSheet = (chapterWise || (classId === 'neet' && batchTrackKey(batch) === 'neet-topic-wise')) && batchTree.length === 1;
-  const sheetHeader = school => (<thead><tr><th scope="col">Done</th><th scope="col">{school ? 'Chapter' : 'Topic / Subtopic'}</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th><th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th><th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th><th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th><th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th></tr></thead>);
+  const mostExpected = classId === 'neet' && batchTrackKey(batch) === 'neet-most-expected';
+  const sheetHeader = school => (<thead><tr><th scope="col">Done</th><th scope="col">{school ? 'Chapter' : 'Topic / Subtopic'}</th><th scope="col"><span className="hub-col-label hub-col-youtube"><PlayCircle size={15} aria-hidden="true" />YouTube</span></th>{!mostExpected && <th scope="col"><span className="hub-col-label hub-col-practice"><HelpCircle size={15} aria-hidden="true" />Quiz</span></th>}{!mostExpected && <th scope="col"><span className="hub-col-label hub-col-dpp"><ClipboardList size={15} aria-hidden="true" />DPP</span></th>}<th scope="col"><span className="hub-col-label hub-col-notes"><FileText size={15} aria-hidden="true" />Notes</span></th><th scope="col"><span className="hub-col-label"><NotebookPen size={15} aria-hidden="true" />My notes</span></th>{!mostExpected && <th scope="col"><span className="hub-col-label hub-col-ai"><MessageCircleQuestion size={15} aria-hidden="true" />AI Tutor</span></th>}</tr></thead>);
   const topicRow = (c, t, school) => {
                     const p = progress[t.id] || {};
                     const { practice, dpp, pyq } = splitQuestions(t.questions);
@@ -58,13 +69,13 @@ export default function HubSubject() {
                     const tutorLink = `/tutor?topic=${encodeURIComponent(t.title)}&subject=${encodeURIComponent(subject.name)}&level=${encodeURIComponent(course.title)}`;
                     return <tr key={t.id}>
                       <td><button type="button" role="checkbox" aria-checked={!!p.completed} aria-label={`Mark ${t.title} complete`} disabled={!progressActions} className={`hub-check ${p.completed ? 'is-on' : ''}`} onClick={() => progressActions.setCompleted(t.id, !p.completed).catch(() => {})} /></td>
-                      <th scope="row"><Link className="hub-topic__name" to={base}>{school ? `Chapter ${c.number}: ${c.title}` : t.title}</Link></th>
+                      <th scope="row"><Link className="hub-topic__name" to={base}>{mostExpected ? t.title : school ? (hideChapterNumbers ? c.title : `Chapter ${c.number}: ${c.title}`) : t.title}</Link></th>
                       <td>{direct ? <a className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} href={youTubeWatchUrl(video.id)} target="_blank" rel="noopener noreferrer"><span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span><span className="ap-sr-only">YouTube</span></a> : <Link className="hub-sheet-action hub-youtube" aria-label={`Video lectures: ${t.lectures.length}`} to={`${base}&tab=lecture`} title={video ? 'Open lecture without bypassing access controls' : 'Video coming soon'}>{video ? <PlayCircle size={17} aria-hidden="true" /> : <span className="hub-youtube-logo" aria-hidden="true"><svg viewBox="0 0 22 16" width="22" height="16"><rect width="22" height="16" rx="4" fill="currentColor" /><path d="M9 4.5L15 8L9 11.5Z" fill="white" /></svg></span>} <span className="ap-sr-only">{video ? 'Watch' : 'YouTube'}</span>{!video && <span className="hub-pending-dot" aria-label="Not published" title="Video not published yet" />}</Link>}</td>
-                      <td><Link className="hub-sheet-action hub-sheet-practice" to={`${base}&tab=${isPyq ? 'pyq' : 'practice'}`}><HelpCircle size={17} aria-hidden="true" /><span className="ap-sr-only">{isPyq ? 'PYQ' : 'Quiz'}{practiceCount ? ` (${practiceCount})` : ''}</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-dpp" aria-label={`DPP: ${dppCount}`} to={`${base}&tab=dpp`}><ClipboardList size={17} aria-hidden="true" /><span className="ap-sr-only">DPP{dppCount ? ` (${dppCount})` : ''}</span></Link></td>
+                      {!mostExpected && <td><Link className="hub-sheet-action hub-sheet-practice" to={`${base}&tab=${isPyq ? 'pyq' : 'practice'}`}><HelpCircle size={17} aria-hidden="true" /><span className="ap-sr-only">{isPyq ? 'PYQ' : 'Quiz'}{practiceCount ? ` (${practiceCount})` : ''}</span></Link></td>}
+                      {!mostExpected && <td><Link className="hub-sheet-action hub-sheet-dpp" aria-label={`DPP: ${dppCount}`} to={`${base}&tab=dpp`}><ClipboardList size={17} aria-hidden="true" /><span className="ap-sr-only">DPP{dppCount ? ` (${dppCount})` : ''}</span></Link></td>}
                       <td><Link className="hub-sheet-action hub-sheet-notes" to={`${base}&tab=notes`}><FileText size={17} aria-hidden="true" /><span className="ap-sr-only">PDF notes</span></Link></td>
                       <td><Link className="hub-sheet-action hub-sheet-personal" to={`${base}&tab=mine`}><NotebookPen size={17} aria-hidden="true" /><span className="ap-sr-only">Edit note</span></Link></td>
-                      <td><Link className="hub-sheet-action hub-sheet-ai" to={tutorLink}><MessageCircleQuestion size={17} aria-hidden="true" /><span className="ap-sr-only">Try with AI Tutor</span></Link></td>
+                      {!mostExpected && <td><Link className="hub-sheet-action hub-sheet-ai" to={tutorLink}><MessageCircleQuestion size={17} aria-hidden="true" /><span className="ap-sr-only">Try with AI Tutor</span></Link></td>}
                     </tr>;
 
   };
@@ -73,7 +84,7 @@ export default function HubSubject() {
       <nav className="ap-crumbs" aria-label="Breadcrumb">
         <Link to="/hub">All courses</Link> / <Link to={`/hub/${classId}`}>{course.title}</Link> / {directChapterSheet ? <span>{batch.name}</span> : <Link to={`/hub/${classId}/${batch.id}${hasGrades ? `?grade=${selectedGrade}` : ''}`}>{batch.name}</Link>} / <span aria-current="page">{subject.name}</span>
       </nav>
-      <PageHead title={chapterWise ? batch.name : subject.name} description={subject.description || 'Open a chapter to see its topics. Each topic has its own lecture, notes, DPP and practice.'}>{directChapterSheet && (enrolled.includes(batch.id) ? <button type="button" className="ap-btn ap-btn--ghost" onClick={() => leave && leave(batch.id).catch(() => {})}>Enrolled. Leave batch</button> : (user || localPreview) && enroll ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => enroll(batch.id, classId).catch(() => {})}>Enroll in this batch</button> : !school ? <Link className="ap-btn ap-btn--primary" to="/login">Log in to enroll</Link> : null)}</PageHead>
+      <PageHead title={chapterWise ? batch.name : subject.name} description={testSeries ? 'Pick a chapter to take a test or view its question paper.' : subject.description || 'Open a chapter to see its topics. Each topic has its own lecture, notes, DPP and practice.'}>{directChapterSheet && (enrolled.includes(batch.id) ? <button type="button" className="ap-btn ap-btn--ghost" onClick={() => leave && leave(batch.id).catch(() => {})}>Enrolled. Leave batch</button> : (user || localPreview) && enroll ? <button type="button" className="ap-btn ap-btn--primary" onClick={() => enroll(batch.id, classId).catch(() => {})}>Enroll in this batch</button> : !school ? <Link className="ap-btn ap-btn--primary" to="/login">Log in to enroll</Link> : null)}</PageHead>
       <section className="ap-card ap-panel hub-summary" aria-label="Progress">
         <div><strong>{subject.name}</strong><span className="ap-muted"> {sp.done}/{sp.total} topics</span><ProgressBar percent={sp.percent} label={`${subject.name} progress`} /></div>
         <div><strong>{batch.name}</strong><span className="ap-muted"> {bp.done}/{bp.total} topics</span><ProgressBar percent={bp.percent} label={`${batch.name} progress`} /></div>
@@ -94,8 +105,10 @@ export default function HubSubject() {
 
       {!chapters.length ? (
         <EmptyState title={filtering ? 'No topics match your search' : 'No chapters yet'}>{filtering ? 'Try a different word.' : `${subject.name} chapters are coming soon.`}</EmptyState>
+      ) : testSeries ? (
+        <ChapterTests key={selectedGrade} chapters={chapters} localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} />
       ) : chapterWise ? (
-        <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" aria-label="One Shot chapter study sheet">{sheetHeader(true)}<tbody>{chapters.flatMap(c => c.shown.map(t => topicRow(c, t, true)))}</tbody></table></div></section>
+        <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" style={mostExpected ? { minWidth: 520 } : undefined} aria-label={mostExpected ? "Most Expected Questions chapter study sheet" : "One Shot chapter study sheet"}>{sheetHeader(true)}<tbody>{chapters.flatMap(c => c.shown.map(t => topicRow(c, t, true)))}</tbody></table></div></section>
       ) : chapters.map((c, i) => {
         const pr = chapterProgress(c, progress);
         const expanded = isOpen(c, i);
@@ -103,7 +116,7 @@ export default function HubSubject() {
           <section key={c.id} className="ap-card hub-chapter">
             <button type="button" className="hub-chapter__head" aria-expanded={expanded} aria-controls={`ch-${c.id}`} onClick={() => setOpen((o) => ({ ...o, [c.id]: !expanded }))}>
               <ChevronDown size={18} aria-hidden="true" className={expanded ? 'is-open' : ''} />
-              <span className="hub-chapter__title">{hasGrades && needle && c.grade ? `Class ${c.grade} · ` : ''}{c.number ? `Chapter ${c.number}: ` : ''}{c.title}</span>
+              <span className="hub-chapter__title">{hasGrades && needle && c.grade ? `Class ${c.grade} · ` : ''}{!hideChapterNumbers && c.number ? `Chapter ${c.number}: ` : ''}{c.title}</span>
               <span className="hub-chapter__count">{pr.done}/{pr.total} topics completed</span>
             </button>
             <ProgressBar percent={pr.percent} label={`${c.title} progress`} />

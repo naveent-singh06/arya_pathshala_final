@@ -2,7 +2,8 @@
 // Official reference: https://cbseacademic.nic.in/curriculum_2027.html
 // Grade 9 NCERT: Ganita Manjari I/II, Exploration and Kaveri; CBSE supplementary topics are labelled.
 import NEET_BIOLOGY from '../data/neetBiologyCurriculum.json';
-import { NEET_CHAPTER_SOURCE, chapterTrackBatchId, chapterTrackKeys, trackFor } from './catalogTracks';
+import { chapterQuiz } from '../data/neetChapterQuizBank';
+import { NEET_CHAPTER_SOURCE, chapterTrackBatchId, chapterTrackKeys, trackFor, mostExpectedPartCount } from './catalogTracks';
 export const SCHOOL_SOURCE = 'ncert-2026-27-one-shot-v1';
 const group = (grade, slug, name, book, chapters) => ({ classId: `class-${grade}`, grade, slug, name, book, chapters, id: `school-one-shot-2026-${grade}-${slug}` });
 export const SCHOOL_SERIES = [
@@ -85,9 +86,31 @@ export function neetChapterImportGroups() {
       const number = ++numbers[entry.grade];
       const chapterId = `${subjectId}-${entry.grade}-ch${number}`;
       docs.push({ collection: 'chapters', id: chapterId, data: { ...base, subjectId, grade: entry.grade, title: entry.title, number, order: i + 1 } });
-      docs.push({ collection: 'topics', id: `${chapterId}-chapter`, data: { ...base, subjectId, chapterId, title: entry.title, description: 'Chapter lesson slot. Teacher resources are not published yet.', difficulty: 'Easy', order: 1 } });
+      const count = key === 'neet-most-expected' ? mostExpectedPartCount(entry.title) : 1;
+      for (let part = 1; part <= count; part++) {
+        const topicId = chapterId + '-chapter' + (part === 1 ? '' : '-part-' + part);
+        const title = count === 1 ? entry.title : entry.title + ' - Part ' + part;
+        docs.push({ collection: 'topics', id: topicId, data: { ...base, subjectId, chapterId, title, description: 'Teacher resource slot. Videos and notes will be added separately.', difficulty: 'Easy', order: part } });
+      }
     });
     docs.push({ collection: 'batches', id: batchId, data: { ...base, name: track.label, description: track.description, subjectIds: [subjectId], teacherIds: [], catalogGrade: 'both', catalogType: track.access, monitoring: 'off', order: order + 2 } });
     return docs;
   });
+}
+
+
+// Original practice, not PYQ. Import in small idempotent transactions; preserve existing edits.
+export function neetPracticeImportGroups() {
+  const quizTracks = ['neet-one-shot', 'neet-fast-track', 'neet-most-expected'];
+  const docs = neetChapterImportGroups().filter(group => quizTracks.some(key => group.some(e => e.collection === 'batches' && e.id === chapterTrackBatchId(key)))).flatMap(group => {
+    const chapters = group.filter(e => e.collection === 'chapters');
+    return chapters.flatMap(c => {
+      const topic = group.find(e => e.collection === 'topics' && e.data.chapterId === c.id && e.data.order === 1);
+      return chapterQuiz(c.data.title).map((q, i) => ({
+        collection: 'questions', id: topic.id + '-practice-' + (i + 1),
+        data: { ...q, classId: 'neet', subjectId: c.data.subjectId, chapterId: c.id, topicId: topic.id, status: 'published', importSource: NEET_CHAPTER_SOURCE, set: 'practice', type: 'mcq' }
+      }));
+    });
+  });
+  return Array.from({ length: Math.ceil(docs.length / 100) }, (_, i) => docs.slice(i * 100, (i + 1) * 100));
 }

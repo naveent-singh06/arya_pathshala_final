@@ -4,6 +4,8 @@ import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Download, ListCh
 import { buildTree, flatTopics, findCourse, difficultyLabel, splitQuestions, resourceLink } from '../../cms/model';
 import QuestionRunner from './QuestionRunner';
 import QuizCards from './QuizCards';
+import { batchTrackKey } from '../../cms/catalogTracks';
+import { usePublishedQuestions } from '../../cms/hooks';
 import { youTubeWatchUrl } from '../../cms/youtube';
 import { parseDrive } from '../../cms/drive';
 import { DEMO_CELL_TOPIC_ID, DEMO_CELL_NOTES_URL } from '../../cms/cellShowcase';
@@ -104,9 +106,9 @@ function Notes({ resources }) {
   );
 }
 
-function Practice({ questions, onAttempt, attempts, last, set }) {
+function Practice({ questions, onAttempt, attempts, last, set, chapterMode }) {
   if (!questions.length) return <EmptyState title="Questions coming soon">{set === 'dpp' ? 'Question-based DPP' : 'Practice questions'} for this topic have not been published yet.</EmptyState>;
-  if (set === 'practice') return <QuizCards questions={questions} onFinish={onAttempt} />;
+  if (set === 'practice') return <QuizCards questions={questions} onFinish={onAttempt} chapterMode={chapterMode} />;
   return <QuestionRunner key={set} idPrefix={set} questions={questions} attempts={attempts} last={last} onFinish={onAttempt} />;
 }
 
@@ -204,7 +206,7 @@ function LocalNotes({ initial, onSave }) {
 export default function HubTopic() {
   const { topicId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data, user, isAdmin, progress, progressActions, enrolled, localPreview, notes, savePreviewNote } = useHub();
+  const { data, user, isAdmin, progress, progressActions, enrolled, localPreview, notes, savePreviewNote, questionsDeferred } = useHub();
   const topic = data.topics.find((t) => t.id === topicId);
   const tree = useMemo(() => (topic ? buildTree(data, topic.classId) : []), [data, topic]);
   const subject = tree.find((s) => s.id === (topic && topic.subjectId));
@@ -216,6 +218,7 @@ export default function HubTopic() {
   const requestedTab = params.get('tab');
   const p = progress[topicId] || {};
   const batchParam = params.get('batch');
+  const fetchedQuestions = usePublishedQuestions([topicId], !!questionsDeferred && !!topic);
 
   useEffect(() => {
     if (progressActions && topic) progressActions.visit(topic.id, topic.title).catch(() => {});
@@ -228,7 +231,7 @@ export default function HubTopic() {
   const batch = data.batches.find((b) => b.classId === topic.classId && (b.subjectIds || []).includes(subject.id) && (!batchParam || b.id === batchParam))
     || data.batches.find((b) => b.classId === topic.classId && (b.subjectIds || []).includes(subject.id));
   const qs = batch ? `?batch=${batch.id}${selectedGrade ? `&grade=${selectedGrade}` : ''}` : '';
-  const { practice, dpp, pyq, quiz } = splitQuestions(full.questions);
+  const { practice, dpp, pyq, quiz } = splitQuestions(questionsDeferred ? fetchedQuestions.questions : full.questions);
   const biologyStudy = topic.classId === 'neet' && /biology/i.test(subject.name);
   const tabs = biologyStudy ? [{id:'study',label:'Study & understand'}, ...TABS] : TABS;
   const tab = tabs.some((t) => t.id === requestedTab) ? requestedTab : batch?.catalogKey === 'neet-pyq-series' ? 'pyq' : batch?.catalogKey === 'neet-practice' ? 'practice' : biologyStudy ? 'study' : 'lecture';
@@ -255,14 +258,16 @@ export default function HubTopic() {
       </div>
       <Tabs tabs={tabs.map((t) => ({ ...t, label: `${t.label}${t.id === 'lecture' ? ` (${full.lectures.length})` : t.id === 'notes' ? ` (${full.resources.length})` : t.id === 'practice' ? ` (${practice.length})` : t.id === 'pyq' ? ` (${pyq.length})` : t.id === 'quiz' ? ` (${quiz.length})` : t.id === 'dpp' ? ` (${dppCount})` : ''}` }))} active={tab} onChange={(id) => setParams((old) => { const next = new URLSearchParams(old); next.set('tab', id); return next; }, { replace: true })} label="Topic sections" />
       <TabPanel id={tab}>
+        {questionsDeferred && ['practice','quiz','pyq','dpp'].includes(tab) && fetchedQuestions.status !== 'ready' ? (fetchedQuestions.status === 'error' ? <EmptyState title="Questions could not load" action={<button onClick={fetchedQuestions.retry}>Retry</button>}/> : <p role="status">Loading questions.</p>) : <>
         {tab === 'study' && biologyStudy && <Suspense fallback={<p role="status">Loading topic notes…</p>}><BiologyTopicStudy key={topicId} topic={topic} chapter={chapter} user={user} /></Suspense>}
         {tab === 'lecture' && <><Lectures lectures={full.lectures} data={data} enrolled={enrolled} signedIn={!!user} localPreview={localPreview} presentationDemo={presentationDemo} presenterUser={presentationDemo && isAdmin ? user : null} />{(presentationDemo || (localPreview && topicId === 'preview-neet-topic-wise-biology-chapter-2-cell-topic-3')) && <LocalTrackerDemo key={topicId} presentation={presentationDemo} />}</>}
         {tab === 'notes' && <Notes resources={full.resources} />}
         {tab === 'dpp' && <Dpp key={topicId} topicDpps={full.dpps} chapterDpps={chapter.dpps} questions={dpp} progress={p} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t, 'dpp').catch(() => {})} />}
-        {tab === 'practice' && <Practice key={topicId} set="practice" questions={practice} attempts={p.attempts || 0} last={p.lastScore !== undefined ? { score: p.lastScore, total: p.lastTotal } : null} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t).catch(() => {})} />}
+        {tab === 'practice' && <Practice key={topicId} set="practice" questions={practice} chapterMode={topic.classId === 'neet' && ['neet-one-shot','neet-fast-track','neet-most-expected'].includes(batchTrackKey(batch))} attempts={p.attempts || 0} last={p.lastScore !== undefined ? { score: p.lastScore, total: p.lastTotal } : null} onAttempt={(s, t) => progressActions && progressActions.recordAttempt(topicId, s, t).catch(() => {})} />}
         {tab === 'pyq' && <PyqSection key={topicId} questions={pyq} progress={p} onAttempt={(s,t) => progressActions && progressActions.recordAttempt(topicId,s,t,'pyq').catch(() => {})} />}
         {tab === 'quiz' && <Practice key={`quiz-${topicId}`} set="quiz" questions={quiz} attempts={p.quizAttempts || 0} last={p.quizLastScore !== undefined ? { score: p.quizLastScore, total: p.quizLastTotal } : null} onAttempt={(s,t) => progressActions && progressActions.recordAttempt(topicId,s,t,'quiz').catch(() => {})} />}
         {tab === 'mine' && (localPreview ? <LocalNotes key={topicId} initial={notes[topicId] || ''} onSave={(value) => savePreviewNote(topicId, value)} /> : <MyNotes user={user} topicId={topicId} />)}
+        </>}
       </TabPanel>
     </div>
   );

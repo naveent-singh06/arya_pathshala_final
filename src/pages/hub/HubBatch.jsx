@@ -31,7 +31,7 @@ export default function HubBatch() {
     return topics.filter((t) => stamp(t.id)).sort((a, b) => stamp(b.id) - stamp(a.id)).slice(0, 5);
   }, [topics, progress]);
   if (!batch || !course) return <NotFound what="batch" />;
-  if ((batch.importSource === SCHOOL_SOURCE || (classId === 'neet' && ['neet-topic-wise', 'neet-one-shot', 'neet-fast-track'].includes(batchTrackKey(batch)))) && subjects.length === 1) return <Navigate replace to={`/hub/${classId}/${batch.id}/${subjects[0].id}${gradeQuery}`} />;
+  if ((batch.importSource === SCHOOL_SOURCE || (classId === 'neet' && ['neet-topic-wise', 'neet-one-shot', 'neet-fast-track', 'neet-chapter-tests', 'neet-rank-booster', 'neet-most-expected'].includes(batchTrackKey(batch)))) && subjects.length === 1) return <Navigate replace to={`/hub/${classId}/${batch.id}/${subjects[0].id}${gradeQuery}`} />;
   const teachers = batchTeachers(data, batch);
   const total = batchProgress(subjects, progress);
   const joined = enrolled.includes(batch.id);

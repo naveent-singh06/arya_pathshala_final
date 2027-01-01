@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getIdTokenResult } from 'firebase/auth';
 import useAuthUser from '../components/Login/useAuthUser';
 import { auth } from '../components/Login/firebase';
-import { loadContent, loadSocialLinks, describeError, hasBackend, withTimeout } from './store';
+import { loadContent, loadPublishedQuestions, loadSocialLinks, describeError, hasBackend, withTimeout } from './store';
 import { visibleData } from './model';
 
 const EMPTY = { courses: [], batches: [], teachers: [], dpps: [], subjects: [], chapters: [], topics: [], lectures: [], resources: [], questions: [], socialLinks: [] };
@@ -33,7 +33,7 @@ export function useAdminStatus() {
 }
 
 /** Content for the admin portal (all documents) or the student side (published only). */
-export function useContent({ admin = false } = {}) {
+export function useContent({ admin = false, deferQuestions = false } = {}) {
   const [state, setState] = useState({ status: hasBackend() ? 'loading' : 'unconfigured', data: EMPTY, error: '' });
   const [tick, setTick] = useState(0);
   const user = useAuthUser();
@@ -41,13 +41,13 @@ export function useContent({ admin = false } = {}) {
     if (!hasBackend()) return undefined;
     let live = true;
     setState((s) => ({ ...s, status: 'loading', error: '' }));
-    loadContent({ admin })
+    loadContent({ admin, deferQuestions })
       .then((raw) => live && setState({ status: 'ready', data: admin ? raw : visibleData(raw), error: '' }))
       .catch((e) => live && setState({ status: 'error', data: EMPTY, error: describeError(e), code: e && e.code }));
     return () => {
       live = false;
     };
-  }, [admin, tick, user]);
+  }, [admin, deferQuestions, tick, user]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload };
 }
@@ -86,4 +86,18 @@ export function useIsAdmin() {
     return () => { live = false; };
   }, [user]);
   return admin;
+}
+
+export function usePublishedQuestions(topicIds, enabled) {
+  const key = enabled ? JSON.stringify(topicIds.filter(Boolean)) : '';
+  const [state, setState] = useState({key:'', status:'idle', questions:[]});
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    setState({key, status:'loading', questions:[]});
+    loadPublishedQuestions(JSON.parse(key)).then(questions => live && setState({key,status:'ready',questions})).catch(() => live && setState({key,status:'error',questions:[]}));
+    return () => { live = false; };
+  }, [key, retry]);
+  return {...(state.key === key ? state : {status:'loading',questions:[]}), retry: () => setRetry(i=>i+1)};
 }

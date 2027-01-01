@@ -1,6 +1,6 @@
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../components/Login/firebase';
-import { schoolImportGroups, SCHOOL_SOURCE, SCHOOL_SERIES, schoolBatch, neetChapterImportGroups } from './schoolCurriculum';
+import { schoolImportGroups, SCHOOL_SOURCE, SCHOOL_SERIES, schoolBatch, neetChapterImportGroups, neetPracticeImportGroups } from './schoolCurriculum';
 import { NEET_CHAPTER_SOURCE } from './catalogTracks';
 
 // One atomic create-only transaction per subject. Existing content is never overwritten.
@@ -41,7 +41,7 @@ export async function publishApprovedCourseUpdates(user, onProgress = () => {}) 
   if (!db || !user) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
   const token = await user.getIdTokenResult();
   if (token.claims.admin !== true) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
-  const groups = neetChapterImportGroups();
+  const groups = [...neetChapterImportGroups(), ...neetPracticeImportGroups()];
   const school = SCHOOL_SERIES.map((series, order) => schoolBatch(series, order));
   const total = groups.flat().length + school.length;
   let created = 0, skipped = 0, updated = 0;

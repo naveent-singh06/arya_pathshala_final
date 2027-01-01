@@ -1,8 +1,21 @@
 import React, { useState } from 'react';
 import { CheckCircle2, XCircle, Lightbulb, RotateCcw } from 'lucide-react';
 
+export function chapterQuizRating(score, total) {
+  if (score === total && total > 0) return 'Excellent Performance';
+  if (score >= Math.ceil(total * 19 / 25)) return 'Very Good Performance';
+  if (score >= Math.ceil(total * 10 / 25)) return 'Average Performance';
+  return 'Poor Performance';
+}
+export function chapterQuizFeedback(score, total) {
+  const rating=chapterQuizRating(score,total);
+  if(rating==='Excellent Performance') return 'Excellent work! All answers are correct. Keep revising and attempt timed practice.';
+  if(rating==='Very Good Performance') return 'Very good! Review the questions you missed and strengthen those concepts.';
+  if(rating==='Average Performance') return 'Review the incorrect answers, revise the chapter concepts, and retry the quiz.';
+  return 'You need improvement. Study the basic concepts of this chapter deeply, reread NCERT, review every explanation, and practise again.';
+}
 /** Free, immediate-feedback topic practice; no answers are sent to the server. */
-export default function QuizCards({ questions, onFinish }) {
+export default function QuizCards({ questions, onFinish, chapterMode = false }) {
   const [answers, setAnswers] = useState({});
   const [expanded, setExpanded] = useState({});
   const answered = questions.filter(q => answers[q.id] !== undefined).length;
@@ -28,10 +41,14 @@ export default function QuizCards({ questions, onFinish }) {
       {questions.map((q, i) => {
         const selected = answers[q.id];
         const answeredQuestion = selected !== undefined;
-        const showExplanation = !!expanded[q.id];
+        const showExplanation = chapterMode ? answeredQuestion : !!expanded[q.id];
         return (
           <fieldset key={q.id} className="ap-card ap-question quiz-card">
-            <legend><span className="quiz-number">{i + 1}</span><span>{q.question}</span></legend>
+            <legend><span className="quiz-number">{i + 1}</span><span style={{whiteSpace: 'pre-line'}}>{q.question}</span></legend>
+            {chapterMode && q.origin === 'original-neet-style' && <p className="ap-muted" style={{margin:'8px 0'}}>{q.pattern === 'single-answer' ? 'NEET-style MCQ' : q.pattern} - Original practice</p>}
+            {chapterMode && q.diagram?.kind === 'concept-map' && <figure aria-label="Concept map with missing labels A and B" style={{margin:'12px 0',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12}}>
+              {q.diagram.nodes.map(node=><div key={node.id} style={{display:'grid',justifyItems:'center',gap:6,padding:10,border:'1px solid var(--ap-line)',borderRadius:10}}><strong style={{background:'#f7a928',color:'#17120c',borderRadius:6,padding:'6px 18px'}}>Box {node.id}: ?</strong><span aria-hidden="true" style={{fontSize:'1.5rem'}}>↓</span><div style={{border:'1px solid var(--ap-line)',padding:10,borderRadius:8,textAlign:'center'}}>{node.description}</div></div>)}
+            </figure>}
             <div className="ap-options">
               {q.options.map((option, n) => {
                 const correct = answeredQuestion && n === q.correctIndex;
@@ -48,10 +65,11 @@ export default function QuizCards({ questions, onFinish }) {
               })}
             </div>
             {answeredQuestion && <p className={'quiz-feedback ' + (selected === q.correctIndex ? 'is-right' : 'is-wrong')} role="status">{selected === q.correctIndex ? 'Correct answer!' : 'Incorrect answer. The correct option is ' + String.fromCharCode(65+q.correctIndex) + '.'}</p>}
-            <div className="quiz-actions">
+            {!chapterMode && <div className="quiz-actions">
               <button type="button" className="ap-btn ap-btn--primary" disabled={!answeredQuestion} aria-expanded={showExplanation} onClick={() => setExpanded(old => ({...old,[q.id]:!showExplanation}))}><Lightbulb size={18} aria-hidden="true" /> {showExplanation ? 'Hide Explanation' : 'View Explanation'}</button>
               {!answeredQuestion && <span className="ap-muted">Choose an answer to unlock the explanation.</span>}
-            </div>
+            </div>}
+            {chapterMode && !answeredQuestion && <p className="ap-muted">Choose an answer to see the explanation.</p>}
             {showExplanation && <div className="ap-explain"><strong>Answer: {String.fromCharCode(65+q.correctIndex)}. {q.options[q.correctIndex]}</strong><p>{q.explanation}</p></div>}
           </fieldset>
         );
@@ -59,7 +77,7 @@ export default function QuizCards({ questions, onFinish }) {
       {finished && <section className="ap-card ap-score quiz-result" aria-label="Quiz result" role="status">
         <h2>Your result: {score} out of {questions.length}</h2>
         <p><strong>{Math.round(score / questions.length * 100)}%</strong> accuracy · {score} correct · {questions.length-score} incorrect</p>
-        <p>{score === questions.length ? 'Excellent! All answers are correct.' : score / questions.length >= 0.8 ? 'Great work! Review the answer you missed.' : score / questions.length >= 0.6 ? 'Good effort. Review the explanations and try again.' : 'Keep practising. Read the explanations and try again.'}</p>
+        {chapterMode ? <><h3>{chapterQuizRating(score, questions.length)}</h3><p>{chapterQuizFeedback(score, questions.length)}</p></> : <p>{score === questions.length ? 'Excellent! All answers are correct.' : score / questions.length >= 0.8 ? 'Great work! Review the answer you missed.' : score / questions.length >= 0.6 ? 'Good effort. Review the explanations and try again.' : 'Keep practising. Read the explanations and try again.'}</p>}
         <button type="button" className="ap-btn ap-btn--ghost" onClick={() => {setAnswers({});setExpanded({});}}><RotateCcw size={16} aria-hidden="true" /> Retry quiz</button>
       </section>}
     </section>

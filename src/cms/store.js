@@ -31,13 +31,14 @@ export function withTimeout(promise, ms = LOAD_TIMEOUT_MS) {
 const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
 /** Reads every content collection. Admins read all documents; students only what is published. */
-export async function loadContent({ admin }) {
+export async function loadContent({ admin, deferQuestions = false }) {
   if (!db) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
   const result = {};
   const cached = [];
   await withTimeout(
     Promise.all(
       COLLECTIONS.map(async (name) => {
+        if (name === 'questions' && deferQuestions && !admin) { result[name] = []; return; }
         const ref = collection(db, name);
         const snap = await getDocs(admin ? ref : query(ref, where('status', '==', 'published')));
         cached.push(!!(snap.metadata && snap.metadata.fromCache));
@@ -122,4 +123,15 @@ export async function loadPublishedBatchCatalog() {
   if (!db) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
   const [courses, batches] = await withTimeout(Promise.all(['courses', 'batches'].map(name => getDocs(query(collection(db, name), where('status', '==', 'published'))))));
   return { courses: rows(courses), batches: rows(batches) };
+}
+
+/** Published questions are fetched only for the active topic or test, not the entire catalog. */
+export async function loadPublishedQuestions(topicIds) {
+  if (!db) throw Object.assign(new Error('not-configured'), { code: 'not-configured' });
+  const ids = [...new Set(topicIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const chunks = Array.from({length: Math.ceil(ids.length / 30)}, (_, i) => ids.slice(i * 30, (i + 1) * 30));
+  const snaps = await withTimeout(Promise.all(chunks.map(group => getDocs(query(collection(db, 'questions'), where('status', '==', 'published'), where('topicId', 'in', group))))));
+  if (snaps.some(s => s.metadata?.fromCache && s.empty)) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
+  return snaps.flatMap(rows).sort((a,b) => (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id));
 }
