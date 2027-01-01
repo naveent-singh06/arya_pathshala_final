@@ -17,7 +17,7 @@ import { DemoNote, EmptyState } from './shared';
 const demoBatches = COURSES.map((course, order) => ({
   id: `preview-${course.id}`, classId: course.categoryId, name: course.title,
   description: course.description, duration: course.duration, coverUrl: course.coverUrl, subjectIds: course.subjects.map(s => s.slug),
-  status: 'published', catalogType: course.access || ['free', 'paid', 'both'][order % 3], order: course.id === 'neet-pyq-series' ? COURSES.length : order, demo: true, catalogKey: course.id
+  status: 'published', catalogType: course.access || ['free', 'paid', 'both'][order % 3], order: course.id === 'neet-rank-booster' ? COURSES.length : course.id === 'neet-pyq-series' ? COURSES.findIndex(c => c.id === 'neet-rank-booster') : order, demo: true, catalogKey: course.id
 }));
 const emptyCatalog = { batches: [], courses: [] };
 const filters = [{ value: 'free', label: 'Free' }, { value: 'paid', label: 'Paid' }];

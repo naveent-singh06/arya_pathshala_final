@@ -38,7 +38,7 @@ export default function HubBatch() {
     <div className="ap-stack" style={{gap:16}}>
       {!examFlow.examOpen && <><nav className="ap-crumbs" aria-label="Breadcrumb"><Link to="/hub">All courses</Link> / <Link to="/hub/neet">NEET</Link> / <span aria-current="page">Last 10 Years PYQ Series</span></nav>
       <PageHead title="Last 10 Years PYQ Series" /></>}
-      <QuitTestDialog flow={examFlow}/><ChapterTests key={examFlow.examRevision} onOpenTest={examFlow.openExam} hideTestBack={examFlow.examOpen} onQuitRequest={examFlow.requestQuit} pyq localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} chapters={PYQ_EXAM_SESSIONS.map(session => ({...session, id: session.id, topics: subjects.flatMap(s=>s.chapters).find(c=>c.title===session.title && !c.grade)?.topics || []}))} />
+      <QuitTestDialog flow={examFlow}/><ChapterTests quizMode key={examFlow.examRevision} onOpenTest={examFlow.openExam} hideTestBack={examFlow.examOpen} onQuitRequest={examFlow.requestQuit} pyq localPreview={localPreview} questionsDeferred={questionsDeferred} progressActions={progressActions} chapters={PYQ_EXAM_SESSIONS.map(session => ({...session, id: session.id, title: session.id === '2026-main' ? '2026 NEET' : session.title, topics: subjects.flatMap(s=>s.chapters).find(c=>c.title===session.title && !c.grade)?.topics || []}))} />
     </div>
   );
   if ((batch.importSource === SCHOOL_SOURCE || (classId === 'neet' && ['neet-topic-wise', 'neet-one-shot', 'neet-fast-track', 'neet-chapter-tests', 'neet-rank-booster', 'neet-most-expected'].includes(batchTrackKey(batch)))) && subjects.length === 1) return <Navigate replace to={`/hub/${classId}/${batch.id}/${subjects[0].id}${gradeQuery}`} />;

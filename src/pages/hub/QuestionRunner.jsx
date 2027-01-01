@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import QuizPerformanceBoard from '../../components/learn/QuizPerformanceBoard';
 
 /**
  * One question at a time with Previous / Next. A student picks an answer and presses Check;
@@ -30,6 +31,7 @@ export default function QuestionRunner({ questions, onFinish, attempts, last, id
       <div className="ap-card ap-score ap-stack" role="status" style={{ gap: 10 }}>
         <h2>You scored {score} out of {pool.length}</h2>
         <p className="ap-muted">{score} correct · {answered-score} incorrect · {pool.length-answered} unanswered. {wrong.length ? `${wrong.length} to review.` : 'Every answer was correct. Well done!'}</p>
+        <QuizPerformanceBoard correct={score} total={pool.length} />
         <div className="ap-row ap-row--wrap">
           {wrong.length > 0 && <button type="button" className="ap-btn ap-btn--accent" onClick={() => reset(wrong)}><RotateCcw size={16} aria-hidden="true" /> Retry incorrect questions</button>}
           <button type="button" className="ap-btn ap-btn--ghost" onClick={() => reset(questions)}>Start again</button>

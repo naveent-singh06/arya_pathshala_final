@@ -150,7 +150,7 @@ const COURSE_DEFS = [
     categoryId: 'neet',
     title: '360/360 Course (Topic-wise)',
     coverUrl: '/assets/Arya_Pathshala_360-360_Prem_Raj.png',
-    access: 'paid',
+    access: 'free',
     description: 'Study NEET Biology topic by topic, with focused concept revision and practice.',
     subjects: ['Biology'],
     duration: '',
@@ -210,6 +210,7 @@ function buildCourse(def) {
 
   return {
     ...def,
+    access: def.id === 'neet-rank-booster' ? 'paid' : 'free',
     subjects,
     accent: subjects.length === 1 ? subjects[0].accent : 'brand',
     features: COURSE_FEATURES,

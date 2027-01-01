@@ -33,12 +33,12 @@ test('public homepage shows the seven NEET series with matching covers without d
   expect(cards).toHaveLength(7);
   expect(cards.map(card => card.querySelector('h3').textContent)).toEqual([
     '360/360 Course (Topic-wise)', 'ONE SHOT SERIES', 'Fasttrack Revision Course',
-    'Most Expected Questions (Chapter-wise)', 'Chapter-wise Test Series', 'Rank Booster Test Series', 'Last 10 Years PYQ Series',
+    'Most Expected Questions (Chapter-wise)', 'Chapter-wise Test Series', 'Last 10 Years PYQ Series', 'Rank Booster Test Series',
   ]);
   expect(cards.every(card => card.querySelector('img.ap-home-batch-cover'))).toBe(true);
   expect(cards.every(card => card.querySelector('a').getAttribute('href').startsWith('/hub/neet?track='))).toBe(true);
-  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Free')).toHaveLength(3);
-  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(4);
+  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Free')).toHaveLength(6);
+  expect(cards.filter(card => card.querySelector('.ap-badge').textContent === 'Paid')).toHaveLength(1);
 });
 
 test('NEET course listing reuses the approved home catalogue and does not crash on empty subjects', () => {

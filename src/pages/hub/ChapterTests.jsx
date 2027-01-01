@@ -4,7 +4,7 @@ import { EmptyState } from '../../components/learn/shared';
 import { parseDrive } from '../../cms/drive';
 import { usePublishedQuestions } from '../../cms/hooks';
 import { reviewedYearPyq } from '../../cms/catalogTracks';
-import { chapterQuizRating, chapterQuizFeedback } from './QuizCards';
+import QuizCards, { chapterQuizRating, chapterQuizFeedback } from './QuizCards';
 import TestResultDashboard from './TestResultDashboard';
 import TestQuestionFigure from './TestQuestionFigure';
 import NEET_BIOLOGY from '../../data/neetBiologyCurriculum.json';
@@ -110,7 +110,7 @@ function TestPaper({chapter, questions, localPreview}) {
   return <EmptyState title="Test PDF coming soon">The teacher has not published a viewable test PDF for this chapter.</EmptyState>;
 }
 
-function LocalUploadedReNeet({ chapter, fallback, onQuitRequest }) {
+function LocalUploadedReNeet({ chapter, fallback, onQuitRequest, quizMode }) {
   const [draft,setDraft] = useState(null);
   useEffect(()=>{
     let alive = true;
@@ -127,11 +127,11 @@ function LocalUploadedReNeet({ chapter, fallback, onQuitRequest }) {
   if (draft===null) return <p role="status">Loading uploaded paper...</p>;
   if (!draft.length) return <div className="ap-stack">{fallback}{onQuitRequest && <button type="button" className="ap-btn test-quit-button" onClick={onQuitRequest}>Quit test</button>}</div>;
   return <div className="ap-stack">
-    <ChapterExam chapter={chapter} questions={draft} secondsPerQuestion={40} onQuitRequest={onQuitRequest}/>
+    {quizMode?<QuizCards questions={draft} chapterMode/>:<ChapterExam chapter={chapter} questions={draft} secondsPerQuestion={40} onQuitRequest={onQuitRequest}/>}
   </div>;
 }
 
-function LocalChapterTest({chapter, mode, progressActions, onQuitRequest}) {
+function LocalChapterTest({chapter, mode, progressActions, onQuitRequest, quizMode}) {
   const index = NEET_BIOLOGY.findIndex(c=>c.title===chapter.title && Number(c.grade)===Number(chapter.grade));
   const [candidateRows,setCandidateRows] = useState(null);
   useEffect(()=>{
@@ -147,24 +147,43 @@ function LocalChapterTest({chapter, mode, progressActions, onQuitRequest}) {
   const questions=buildChapterTestBank(chapter.title,candidateRows);
   if(questions.length!==45) return <EmptyState title="Chapter test needs review">The complete 45-question test is not ready yet.</EmptyState>;
   return <div className="ap-stack">
-    {mode==='pdf' ? <TestPaper chapter={chapter} questions={questions} localPreview /> :
+    {mode==='pdf' ? <TestPaper chapter={chapter} questions={questions} localPreview /> : quizMode ? <QuizCards questions={questions} chapterMode onFinish={(score,total)=>{const topic=chapter.topics[0];if(progressActions&&topic)progressActions.recordAttempt(topic.id,score,total,'quiz').catch(()=>{});}}/> :
       <ChapterExam chapter={chapter} questions={questions} durationSeconds={2100} onQuitRequest={onQuitRequest} onFinish={async result=>{const topic=chapter.topics[0];if(progressActions && topic)await progressActions.recordAttempt(topic.id,result.correct,questions.length,'quiz');}}/>}
   </div>;
 }
 
-export default function ChapterTests({chapters, localPreview, progressActions, questionsDeferred, pyq = false, onOpenTest, hideTestBack = false, onQuitRequest}) {
+export default function ChapterTests({chapters, localPreview, progressActions, questionsDeferred, pyq = false, quizMode = false, onOpenTest, hideTestBack = false, onQuitRequest, fullSyllabusGrade, fullSyllabusChapters = []}) {
   const [active, setActive] = useState(null);
-  const chapter = active && chapters.find(c=>c.id===active.id);
+  const fullGroup = !pyq && [11,12].includes(Number(fullSyllabusGrade)) && fullSyllabusChapters.length
+    ? {id:'full-'+fullSyllabusGrade, name:'Complete Class '+fullSyllabusGrade, full:true, chapters:fullSyllabusChapters} : null;
+  const rows = fullGroup ? [...chapters,{id:fullGroup.id,title:fullGroup.name,topics:fullGroup.chapters.flatMap(c=>c.topics || []),rankFullGroup:fullGroup}] : chapters;
+  const chapter = active && rows.find(c=>c.id===active.id);
   const fetched = usePublishedQuestions(chapter ? chapter.topics.map(t=>t.id) : [], !!questionsDeferred && active?.mode === 'test');
+  const label = quizMode ? 'Quiz' : 'Test';
   if (chapter) {
-    const questions = chapterQuestions(questionsDeferred ? { ...chapter, topics: chapter.topics.map(t=>({...t,questions:fetched.questions.filter(q=>q.topicId===t.id)})) } : chapter, pyq);
-    return <div className="ap-stack">{!(hideTestBack && active.mode==='test') && <button type="button" className="ap-btn ap-btn--ghost" onClick={()=>setActive(null)}>{pyq ? 'Back to PYQ series' : 'Back to chapter tests'}</button>}
-      {localPreview && !pyq && chapter.id.startsWith('preview-neet-chapter-tests-biology') ? <LocalChapterTest key={chapter.id+'-'+active.mode} chapter={chapter} mode={active.mode} progressActions={progressActions} onQuitRequest={onQuitRequest}/> : active.mode==='test' && questionsDeferred && fetched.status !== 'ready' ? <QuestionLoad state={fetched}/> : active.mode==='test' && pyq && localPreview && process.env.NODE_ENV==='development' && questions.length===0 ? <LocalUploadedReNeet key={chapter.id} chapter={chapter} onQuitRequest={onQuitRequest} fallback={<EmptyState title="Test coming soon">No uploaded draft or reviewed questions are available for this paper.</EmptyState>}/> : active.mode==='test' && pyq ? (questions.length ? <ChapterExam key={chapter.id} chapter={chapter} questions={questions} secondsPerQuestion={40} onQuitRequest={onQuitRequest} onFinish={async result=>{const topic=chapter.topics[0];if(progressActions && topic)await progressActions.recordAttempt(topic.id,result.correct,questions.length,'pyq');}}/> : <div className="ap-stack"><EmptyState title="Test coming soon">Verified Biology PYQs reviewed against the current syllabus have not been published for this paper.</EmptyState>{onQuitRequest && <button type="button" className="ap-btn test-quit-button" onClick={onQuitRequest}>Quit test</button>}</div>) : active.mode==='test' ? <ChapterExam key={chapter.id} chapter={chapter} questions={questions} durationSeconds={2100} onQuitRequest={onQuitRequest} onFinish={async result => { if (!progressActions) return; const topic = chapter.topics[0]; if(topic) await progressActions.recordAttempt(topic.id, result.correct, questions.length, pyq ? 'pyq' : 'quiz'); }} /> : <TestPaper chapter={chapter} questions={questions} localPreview={localPreview} />}</div>;
+    let questions = chapterQuestions(questionsDeferred ? { ...chapter, topics: chapter.topics.map(t=>({...t,questions:fetched.questions.filter(q=>q.topicId===t.id)})) } : chapter, pyq);
+    if(chapter.rankFullGroup) {
+      const exact=questions.filter(q=>q.rankGroup===chapter.id);
+      questions=exact.length===90?exact:[];
+    }
+    const record=(score,total)=>{const topic=chapter.topics[0];if(progressActions && topic)return progressActions.recordAttempt(topic.id,score,total,pyq?'pyq':'quiz');};
+    const quit=quizMode?undefined:onQuitRequest;
+    let content;
+    if(chapter.rankFullGroup && localPreview) content=<LocalRankBoosterTest key={chapter.id+'-'+active.mode} group={chapter.rankFullGroup} combined={chapter} mode={active.mode} quizMode={quizMode} onQuitRequest={quit}/>;
+    else if(localPreview && !pyq && chapter.id.startsWith('preview-neet-chapter-tests-biology')) content=<LocalChapterTest key={chapter.id+'-'+active.mode} chapter={chapter} mode={active.mode} progressActions={progressActions} quizMode={quizMode} onQuitRequest={quit}/>;
+    else if(active.mode==='test' && questionsDeferred && fetched.status !== 'ready') content=<QuestionLoad state={fetched}/>;
+    else if(active.mode==='test' && pyq && localPreview && process.env.NODE_ENV==='development' && !questions.length) content=<LocalUploadedReNeet key={chapter.id} chapter={chapter} quizMode={quizMode} onQuitRequest={quit} fallback={<EmptyState title={label+' coming soon'}>No uploaded draft or reviewed questions are available for this paper.</EmptyState>}/>;
+    else if(active.mode==='pdf' && !quizMode) content=<TestPaper chapter={chapter} questions={questions} localPreview={localPreview}/>;
+    else if(quizMode) content=questions.length?<QuizCards key={chapter.id} questions={questions} chapterMode onFinish={(score,total)=>record(score,total)?.catch(()=>{})}/>:<EmptyState title="Quiz coming soon">Your teacher has not published the questions yet.</EmptyState>;
+    else if(pyq && !questions.length) content=<div className="ap-stack"><EmptyState title="Test coming soon">Verified Biology PYQs reviewed against the current syllabus have not been published for this paper.</EmptyState>{quit && <button type="button" className="ap-btn test-quit-button" onClick={quit}>Quit test</button>}</div>;
+    else content=<ChapterExam key={chapter.id} chapter={chapter} questions={questions} durationSeconds={!pyq&&!chapter.rankFullGroup?2100:0} secondsPerQuestion={pyq?40:chapter.rankFullGroup?45:0} onQuitRequest={quit} onFinish={result=>record(result.correct,questions.length)}/>;
+    return <div className="ap-stack">{(quizMode||!(hideTestBack&&active.mode==='test'))&&<button type="button" className="ap-btn ap-btn--ghost" onClick={()=>setActive(null)}>{pyq?'Back to PYQ series':quizMode?'Back to chapter quizzes':'Back to chapter tests'}</button>}{content}</div>;
   }
-  return <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className="hub-sheet" aria-label={pyq ? "Year-wise PYQ series" : "Chapter-wise test series"}><thead><tr><th scope="col">{pyq ? "Years" : "Chapter"}</th><th scope="col">Test</th><th scope="col">{pyq ? "PDF" : "Test PDF"}</th></tr></thead><tbody>
-    {chapters.map(c=><tr key={c.id}><th scope="row">{pyq ? c.title : "Chapter " + c.number + ": " + c.title}{pyq && c.detail && <small className="ap-muted" style={{display:"block"}}>{c.detail}{c.source && <> · <a href={c.source} target="_blank" rel="noreferrer">Source</a></>}</small>}</th><td><button type="button" className="ap-btn ap-btn--sm ap-btn--primary" aria-label={'Test: '+c.title} onClick={()=>{onOpenTest?.();setActive({id:c.id,mode:'test'});}}><ClipboardList size={16} aria-hidden="true"/> Test</button></td><td><button type="button" className="ap-btn ap-btn--sm ap-btn--ghost" aria-label={'Test PDF: '+c.title} onClick={()=>setActive({id:c.id,mode:'pdf'})}><FileText size={16} aria-hidden="true"/> View PDF</button></td></tr>)}
+  return <section className="ap-card hub-chapter"><div className="hub-sheet-scroll"><table className={'hub-sheet'+(quizMode?' hub-quiz-list':'')} aria-label={pyq?"Year-wise PYQ series":quizMode?"Chapter-wise quiz series":"Chapter-wise test series"}><thead><tr><th scope="col">{pyq?"Years":"Chapter"}</th><th scope="col">{label}</th>{!quizMode&&<th scope="col">{pyq?"PDF":"Test PDF"}</th>}</tr></thead><tbody>
+    {rows.map(c=><tr key={c.id} className={c.rankFullGroup?'ap-complete-test':undefined}><th scope="row">{c.title}</th><td><button type="button" className="ap-btn ap-btn--sm ap-btn--primary" aria-label={label+': '+c.title} onClick={()=>{if(!quizMode)onOpenTest?.();setActive({id:c.id,mode:'test'});}}><ClipboardList size={16} aria-hidden="true"/> {label}</button></td>{!quizMode&&<td><button type="button" className="ap-btn ap-btn--sm ap-btn--ghost" aria-label={'Test PDF: '+c.title} onClick={()=>setActive({id:c.id,mode:'pdf'})}><FileText size={16} aria-hidden="true"/> View PDF</button></td>}</tr>)}
   </tbody></table></div></section>;
 }
+
 
 export const UNIT_TEST_PLAN = [
   { name: 'Diversity in Living World', grade: 11, numbers: [1,2,3] },
@@ -199,7 +218,7 @@ export function buildUnitTests(chapters) {
   return groups;
 }
 
-function LocalRankBoosterTest({group, combined, mode, onQuitRequest}) {
+function LocalRankBoosterTest({group, combined, mode, onQuitRequest, quizMode}) {
   const [questions,setQuestions]=useState(null);
   const groupId=group.id, syllabusKey=JSON.stringify(group.chapters.map(c=>c.title));
   useEffect(()=>{
@@ -218,7 +237,7 @@ function LocalRankBoosterTest({group, combined, mode, onQuitRequest}) {
   },[groupId,syllabusKey]);
   if(questions===null)return <p role="status">Loading test...</p>;
   if(questions.length!==90)return <div className="ap-stack"><EmptyState title="Test coming soon">The complete paper is not available yet.</EmptyState>{onQuitRequest && <button type="button" className="ap-btn test-quit-button" onClick={onQuitRequest}>Quit test</button>}</div>;
-  return mode==='pdf'?<TestPaper chapter={combined} questions={questions} localPreview/>:<ChapterExam chapter={combined} questions={questions} secondsPerQuestion={45} onQuitRequest={onQuitRequest}/>;
+  return mode==='pdf'?<TestPaper chapter={combined} questions={questions} localPreview/>:quizMode?<QuizCards questions={questions} chapterMode/>:<ChapterExam chapter={combined} questions={questions} secondsPerQuestion={45} onQuitRequest={onQuitRequest}/>;
 }
 export function UnitTests({chapters, localPreview, questionsDeferred, onOpenTest, onQuitRequest, hideTestBack=false}) {
   const [active,setActive]=useState(null);

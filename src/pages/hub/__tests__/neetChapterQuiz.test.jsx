@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import QuizCards, { chapterQuizRating } from '../QuizCards';
+import { quizPerformance } from '../../../components/learn/QuizPerformanceBoard';
 import { chapterQuiz, chapterQuizTitles, buildChapterTestBank } from '../../../data/neetChapterQuizBank';
 import curriculum from '../../../data/neetBiologyCurriculum.json';
 import { buildLocalPreview } from '../../../cms/localPreview';
@@ -46,10 +47,10 @@ test('chapter quiz reveals explanation immediately on selecting and keeps legacy
   expect(screen.queryByText('Detailed reason')).toBeNull();
   fireEvent.click(screen.getAllByRole('radio')[0]);
   expect(screen.getByText('Detailed reason')).toBeTruthy();
-  expect(screen.queryByText('Poor Performance')).toBeNull();
+  expect(screen.queryByText('Need Improvement')).toBeNull();
   expect(finish).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
-  expect(screen.getByText('Poor Performance')).toBeTruthy();
+  expect(screen.getByText('Need Improvement')).toBeTruthy();
   expect(screen.getByText(/study the basic concepts/i)).toBeTruthy();
   expect(finish).toHaveBeenCalledWith(0,1);
 });
@@ -155,4 +156,24 @@ if(process.env.VERIFY_LOCAL_CHAPTER_BANKS==='true') test('local 32 actual mixed 
   console.info('Local chapter tests: '+total+' questions; '+supplied+' user-supplied questions');
   expect(total).toBe(1440);
   expect(supplied).toBeGreaterThan(0);
+});
+
+test('shared quiz analysis covers every score band with exact non-overlapping boundaries', () => {
+  expect([0,49,50,59,60,79,80,89,90,100].map(n=>quizPerformance(n,100).rating)).toEqual([
+    'Need Improvement','Need Improvement','Average','Average','Good','Good','Very Good','Very Good','Excellent','Excellent'
+  ]);
+  expect(quizPerformance(89,99).rating).toBe('Very Good');
+  expect(quizPerformance(0,0).percent).toBe(0);
+  expect(quizPerformance(9,10).feedback).toMatch(/consistently/);
+});
+test.each([false,true])('every QuizCards mode displays analysis after submit (chapterMode=%s)', (chapterMode) => {
+  const questions=Array.from({length:10},(_,i)=>({id:'q'+i,question:'Question '+i,options:['A','B','C','D'],correctIndex:0,explanation:'Reason'}));
+  render(<QuizCards questions={questions} chapterMode={chapterMode}/>);
+  expect(screen.queryByLabelText('Performance analysis')).toBeNull();
+  for(let i=0;i<9;i++) fireEvent.click(screen.getAllByRole('radio')[i*4]);
+  fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
+  expect(screen.getByLabelText('Performance analysis')).toBeTruthy();
+  expect(screen.getByText('90% score')).toBeTruthy();
+  expect(screen.getByText('Excellent')).toBeTruthy();
+  expect(screen.getByText(/9 correct.*0 incorrect.*1 unanswered/)).toBeTruthy();
 });

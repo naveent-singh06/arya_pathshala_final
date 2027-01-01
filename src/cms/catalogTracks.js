@@ -3,7 +3,7 @@ export const NEW_NEET_SERIES = [
   { value: 'neet-one-shot', label: 'ONE SHOT SERIES', coverUrl: '/assets/Arya_Pathshala_One_Shot_Prem_Raj.png', description: 'Chapter-wise Biology one-shot lectures.', access: 'free' },
   { value: 'neet-fast-track', label: 'Fasttrack Revision Course', coverUrl: '/assets/Arya_Pathshala_Fasttrack_Prem_Raj.png', description: 'Quick Biology revision for NEET.', access: 'free' },
   { value: 'neet-most-expected', label: 'Most Expected Questions (Chapter-wise)', coverUrl: '/assets/Arya_Pathshala_Most_Expected_Prem_Raj.png', description: 'Important Biology questions organised chapter by chapter.', access: 'free' },
-  { value: 'neet-chapter-tests', label: 'Chapter-wise Test Series', coverUrl: '/assets/Arya_Pathshala_Chapterwise_Test_Series.png', description: 'Biology chapter tests for focused practice.', access: 'paid' },
+  { value: 'neet-chapter-tests', label: 'Chapter-wise Test Series', coverUrl: '/assets/Arya_Pathshala_Chapterwise_Test_Series.png', description: 'Biology chapter tests for focused practice.', access: 'free' },
   { value: 'neet-rank-booster', label: 'Rank Booster Test Series', coverUrl: '/assets/Arya_Pathshala_Rank_Booster_Test_Series.png', description: 'NEET Biology mock tests and revision practice.', access: 'paid' },
 ];
 export const NEET_TRACKS = [

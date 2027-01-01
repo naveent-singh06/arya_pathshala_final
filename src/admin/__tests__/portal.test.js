@@ -341,7 +341,7 @@ test.each(['neet-one-shot','neet-fast-track'])('%s opens a separate grade-wise s
   let sheet = screen.getByRole('table',{name:'One Shot chapter study sheet'});
   expect(within(sheet).getAllByRole('row')).toHaveLength(20);
   expect(within(sheet).getByRole('link',{name:'The Living World'})).toBeTruthy();
-  for (const name of ['YouTube','Quiz','DPP','Notes','My notes','AI Tutor']) expect(within(sheet).getByRole('columnheader',{name})).toBeTruthy();
+  expect(within(sheet).getAllByRole('columnheader').map(h=>h.textContent)).toEqual(['Done','Chapter','YouTube','Notes','DPP','Quiz']);
   expect(screen.queryByRole('region',{name:'Batch overview'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Expand all'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:/Class 12/}));
@@ -351,27 +351,27 @@ test.each(['neet-one-shot','neet-fast-track'])('%s opens a separate grade-wise s
   expect(within(sheet).queryByRole('link',{name:'The Living World'})).toBeNull();
 });
 
-test('PYQ series shows year-wise tests without grade selectors or chapter names', () => {
+test('PYQ series shows year-wise quizzes without grade selectors or chapter names', () => {
   const data = require('../../cms/localPreview').buildLocalPreview();
   render(<HubContext.Provider value={{data,progress:{},enrolled:[],progressActions:null,user:{uid:'test'},enroll:jest.fn()}}><MemoryRouter initialEntries={['/hub/neet/preview-neet-pyq-series']}><Routes><Route path="/hub/:classId/:batchId" element={<HubBatch/>}/><Route path="/hub/:classId/:batchId/:subjectId" element={<HubSubject/>}/></Routes></MemoryRouter></HubContext.Provider>);
   expect(screen.getByRole('heading',{name:'Last 10 Years PYQ Series'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:/Class 11|Class 12/})).toBeNull();
   expect(screen.queryByText('The Living World')).toBeNull();
   const table = screen.getByRole('table',{name:'Year-wise PYQ series'});
-  expect(within(table).getAllByRole('columnheader').map(h=>h.textContent)).toEqual(['Years','Test','PDF']);
+  expect(within(table).getAllByRole('columnheader').map(h=>h.textContent)).toEqual(['Years','Quiz']);
   expect(within(table).getAllByRole('row')).toHaveLength(12);
-  expect(within(table).queryByRole('button',{name:'Test: 2024 Re-NEET'})).toBeNull();
-  expect(within(table).queryByRole('button',{name:'Test: 2019 NEET (Special Sitting)'})).toBeNull();
-  expect(within(table).queryByRole('button',{name:'Test: 2020 NEET (Special Sitting)'})).toBeNull();
-  expect(within(table).queryByRole('button',{name:'Test: 2022 Re-NEET'})).toBeNull();
-  expect(within(table).queryByRole('button',{name:'Test: 2023 NEET (Manipur)'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Quiz: 2024 Re-NEET'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Quiz: 2019 NEET (Special Sitting)'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Quiz: 2020 NEET (Special Sitting)'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Quiz: 2022 Re-NEET'})).toBeNull();
+  expect(within(table).queryByRole('button',{name:'Quiz: 2023 NEET (Manipur)'})).toBeNull();
   expect(within(table).queryByRole('rowheader',{name:/2017 Re-NEET/})).toBeNull();
   expect(within(table).getByRole('rowheader',{name:/2026 Re-NEET/})).toBeTruthy();
-  fireEvent.click(within(table).getByRole('button',{name:'Test: 2017 NEET'}));
-  expect(screen.getByText('Test coming soon')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'Quit test'}));
-  const dialog=screen.getByRole('dialog',{name:'Quit test?'});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Quit test'}));
-  fireEvent.click(screen.getByRole('button',{name:'Test PDF: 2017 NEET'}));
-  expect(screen.getByText('Test PDF coming soon')).toBeTruthy();
+  fireEvent.click(within(table).getByRole('button',{name:'Quiz: 2017 NEET'}));
+  expect(screen.getByText('Quiz coming soon')).toBeTruthy();
+  expect(screen.queryByRole('timer')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Quit test'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Back to PYQ series'}));
+  expect(screen.getByRole('table',{name:'Year-wise PYQ series'})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Test PDF: 2017 NEET'})).toBeNull();
 });

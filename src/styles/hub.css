@@ -98,7 +98,7 @@
 @keyframes ft-pulse { 50% { box-shadow: 0 0 0 6px rgba(213, 0, 0, .1); } }
 
 /* Compact study sheet: chapter accordion, aligned action columns, touch overflow. */
-.hub-sheet-scroll { overflow-x: auto; scrollbar-width: thin; padding: 0 10px 12px; }
+.hub-sheet-scroll { overflow-x: auto; scrollbar-width: thin; padding: 0 10px 12px; max-width: 100%; min-width: 0; overscroll-behavior-x: contain; }
 .hub-sheet { width: 100%; min-width: 1040px; border-collapse: separate; border-spacing: 0; text-align: left; font-size: .84rem; }
 .hub-sheet thead th { background: var(--ap-brand-soft); color: var(--ap-ink); font-weight: 700; padding: 10px 8px; white-space: nowrap; border-bottom: 1px solid var(--ap-line); }
 .hub-sheet tbody th, .hub-sheet tbody td { padding: 8px; border-bottom: 1px solid var(--ap-line); vertical-align: middle; }
@@ -284,3 +284,57 @@
 .test-quit-button:hover,.test-quit-button:focus-visible {background:#991b1b;color:white;}
 
 .test-exam-heading { justify-content: space-between; align-items: center; } .test-exam-heading h2 { margin: 0; }
+
+/* Compact mobile chapter-test tables: keep names and actions visible together. */
+@media (max-width: 640px) {
+  .hub-chapter:has(.hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"])) .hub-sheet-scroll {
+    padding: 0 3px 6px;
+  }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) {
+    min-width: 0;
+    width: 100%;
+    table-layout: fixed;
+    font-size: .8rem;
+  }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) thead th,
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) tbody th,
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) tbody td {
+    padding: 7px 4px;
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) thead th:first-child { width: 48%; }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) thead th:nth-child(2) { width: 26%; text-align: center; }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) thead th:nth-child(3) { width: 26%; }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) tbody td { text-align: center; }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) .ap-btn {
+    padding: 6px 4px;
+    min-height: 44px;
+    max-width: 100%;
+    font-size: .78rem;
+    white-space: normal;
+    justify-content: center;
+    gap: 2px;
+  }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) .ap-btn--primary { width: 100%; font-size: .88rem; font-weight: 750; }
+  .hub-sheet:is([aria-label="Chapter-wise test series"],[aria-label="Year-wise PYQ series"]) .ap-btn svg { display: none; }
+}
+.hub-chapter:has(.hub-quiz-list) { width:100%; max-width:520px; margin-inline:auto; }
+.hub-sheet.hub-quiz-list { width:100%; min-width:0; max-width:520px; margin-inline:auto; table-layout:fixed; }
+.hub-sheet.hub-quiz-list thead th:first-child { width:74%; }
+.hub-sheet.hub-quiz-list thead th:nth-child(2) { width:26%; text-align:center; }
+.hub-sheet.hub-quiz-list tbody td { text-align:center; }
+.hub-sheet.hub-quiz-list .ap-btn { width:100%; max-width:160px; min-height:44px; justify-content:center; }
+@media(max-width:640px) {
+  .hub-chapter:has(.hub-quiz-list) { max-width:100%; }
+  .hub-chapter:has(.hub-quiz-list) .hub-sheet-scroll { padding: 0 3px 6px; }
+  .hub-sheet.hub-quiz-list { width: 100%; min-width:0; table-layout:fixed; }
+  .hub-sheet.hub-quiz-list :is(thead th,tbody th,tbody td) { padding: 8px 4px; min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere; }
+  .hub-sheet.hub-quiz-list thead th:first-child { width:68%; }
+  .hub-sheet.hub-quiz-list thead th:nth-child(2) { width:32%;text-align:center; }
+  .hub-sheet.hub-quiz-list tbody td { text-align:center; }
+  .hub-sheet.hub-quiz-list .ap-btn { width:100%;max-width:100px;min-height:44px;padding:6px 4px;font-size:.88rem;font-weight:750;justify-content:center; }
+  .hub-sheet.hub-quiz-list .ap-btn svg { display:none; }
+}

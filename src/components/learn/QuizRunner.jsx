@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { scoreAnswers } from '../../data/practice';
 import { useLearn } from './LearnContext';
 import { DemoNote } from './shared';
+import QuizPerformanceBoard, { quizPerformance } from './QuizPerformanceBoard';
 
 /**
  * mode "paper": every question on one page, submit once, then review.
@@ -15,6 +16,8 @@ export default function QuizRunner({ set, mode = 'paper', backTo, backLabel }) {
   const [submitted, setSubmitted] = useState(false);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState({});
+  const resultRef = useRef(null);
+  useEffect(() => { if (submitted) resultRef.current?.focus(); }, [submitted]);
   const questions = set.questions;
   const result = scoreAnswers(questions, answers);
 
@@ -71,28 +74,6 @@ export default function QuizRunner({ set, mode = 'paper', backTo, backLabel }) {
   return (
     <div className="ap-quiz">
       <DemoNote>Sample questions written for this demo. Your score is saved in this browser only.</DemoNote>
-      {submitted && (
-        <div className="ap-card ap-score" role="status">
-          <h2>
-            You scored {result.correct} out of {result.total} ({result.percent}%)
-          </h2>
-          <p className="ap-muted">Read the explanations below, then try again or move on.</p>
-          <div className="ap-row ap-row--wrap">
-            <button type="button" className="ap-btn ap-btn--primary" onClick={restart}>
-              Try again
-            </button>
-            {backTo && (
-              <Link className="ap-btn ap-btn--ghost" to={backTo}>
-                {backLabel || 'Back'}
-              </Link>
-            )}
-            <Link className="ap-btn ap-btn--ghost" to="/tutor">
-              Ask the AI Tutor
-            </Link>
-          </div>
-        </div>
-      )}
-
       {mode === 'paper' || submitted ? (
         <>
           {questions.map((q, i) => renderQuestion(q, i + 1))}
@@ -123,6 +104,28 @@ export default function QuizRunner({ set, mode = 'paper', backTo, backLabel }) {
           </div>
         </>
       )}
+      {submitted && (
+        <div className="ap-card ap-score" role="status" ref={resultRef} tabIndex={-1}>
+          <h2>
+            You scored {result.correct} out of {result.total} ({quizPerformance(result.correct,result.total).percent}%)
+          </h2>
+          <QuizPerformanceBoard correct={result.correct} total={result.total} />
+          <div className="ap-row ap-row--wrap">
+            <button type="button" className="ap-btn ap-btn--primary" onClick={restart}>
+              Try again
+            </button>
+            {backTo && (
+              <Link className="ap-btn ap-btn--ghost" to={backTo}>
+                {backLabel || 'Back'}
+              </Link>
+            )}
+            <Link className="ap-btn ap-btn--ghost" to="/tutor">
+              Ask the AI Tutor
+            </Link>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

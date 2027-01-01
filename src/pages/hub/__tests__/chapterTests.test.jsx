@@ -16,6 +16,8 @@ test('NEET marking, unanswered and feedback rating', () => {
 test('three columns, PDF preview without download control', () => {
   render(<ChapterTests chapters={[chapter]} localPreview />);
   expect(screen.getAllByRole('columnheader').map(x=>x.textContent)).toEqual(['Chapter','Test','Test PDF']);
+  expect(screen.getByRole('rowheader',{name:'The Living World'})).toBeTruthy();
+  expect(screen.queryByText('Chapter 1: The Living World')).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Test PDF: The Living World'}));
   expect(screen.getByRole('region',{name:'Test PDF preview'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:/download/i})).toBeNull();
@@ -167,4 +169,58 @@ test('all 26 Rank Booster tests have 90 balanced syllabus questions and distinct
     for(const {group,questions} of exams) fs.writeFileSync(path.resolve('.git','arya-local-2026-rank-'+group.id+'.json'),JSON.stringify(questions),'utf8');
     console.info('Local Rank Booster: '+exams.length+' papers, '+exams.length*90+' questions, '+source+' uploaded-source placements.');
   }
+});
+
+test.each([11,12])('class %s complete test reuses its full Rank Booster paper at the end', async grade=>{
+  const first={...chapter,grade};
+  const id='full-'+grade;
+  const originalFetch=global.fetch;
+  global.fetch=jest.fn(async()=>({ok:true,json:async()=>({questions:Array.from({length:90},(_,i)=>({...q('full-'+i,0),order:i+1,rankGroup:id,topicTitle:first.title}))})}));
+  try{
+    render(<ChapterTests chapters={[first]} fullSyllabusGrade={grade} fullSyllabusChapters={[first]} localPreview onQuitRequest={()=>{}}/>);
+    expect(screen.getAllByRole('rowheader').map(e=>e.textContent)).toEqual([first.title,'Complete Class '+grade]);
+    fireEvent.click(screen.getByRole('button',{name:'Test: Complete Class '+grade}));
+    await waitFor(()=>expect(screen.getByRole('region',{name:'Test instructions'})).toBeTruthy());
+    expect(global.fetch).toHaveBeenCalledWith('/api/local-preview/pyq/2026-rank-'+id,{cache:'no-store'});
+    fireEvent.click(screen.getByRole('button',{name:'Start Test'}));
+    expect(screen.getByRole('timer').textContent).toContain('01:07:30');
+  }finally{global.fetch=originalFetch;}
+});
+test('chapter quiz mode has just Chapter and Quiz, immediate explanation and no timer',()=>{
+  render(<ChapterTests chapters={[chapter]} quizMode/>);
+  expect(screen.getAllByRole('columnheader').map(x=>x.textContent)).toEqual(['Chapter','Quiz']);
+  expect(screen.queryByRole('button',{name:/Test PDF/})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Quiz: The Living World'}));
+  expect(screen.queryByRole('timer')).toBeNull();
+  fireEvent.click(screen.getAllByRole('radio')[0]);
+  expect(screen.getByText('Correct answer!')).toBeTruthy();
+  expect(screen.getByText('Review this concept.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Submit quiz'}));
+  expect(screen.getByLabelText('Quiz result')).toBeTruthy();
+});
+
+test('yearwise quiz mode retains reviewed PYQs but no PDF column and no timer',()=>{
+  const session={id:'2017-main',title:'2017 NEET',year:2017};
+  const eligible={...q('year',1),classId:'neet',set:'pyq',year:2017,examSession:session.id,syllabusVersion:'NEET-UG-2026',syllabusReview:'included',syllabusChapter:'Biomolecules',syllabusTopic:'Proteins',reuseAuthorized:true,source:'Fixture only'};
+  const paper={...session,topics:[{id:'t1',title:'Biology',resources:[],questions:[eligible]}]};
+  render(<ChapterTests chapters={[paper]} pyq quizMode/>);
+  expect(screen.getAllByRole('columnheader').map(x=>x.textContent)).toEqual(['Years','Quiz']);
+  fireEvent.click(screen.getByRole('button',{name:'Quiz: 2017 NEET'}));
+  expect(screen.queryByRole('timer')).toBeNull();
+  fireEvent.click(screen.getAllByRole('radio')[1]);
+  expect(screen.getByText('Review this concept.')).toBeTruthy();
+});
+
+test('complete class quiz reuses the full paper with immediate feedback and no timer',async()=>{
+ const first={...chapter,grade:11};
+ const original=global.fetch;
+ global.fetch=jest.fn(async()=>({ok:true,json:async()=>({questions:Array.from({length:90},(_,i)=>({...q('full-'+i,0),order:i+1,rankGroup:'full-11',topicTitle:first.title}))})}));
+ try{
+   render(<ChapterTests chapters={[first]} fullSyllabusGrade={11} fullSyllabusChapters={[first]} localPreview quizMode/>);
+   fireEvent.click(screen.getByRole('button',{name:'Quiz: Complete Class 11'}));
+   await waitFor(()=>expect(screen.getAllByRole('radio')).toHaveLength(360));
+   expect(screen.queryByRole('timer')).toBeNull();
+   fireEvent.click(screen.getAllByRole('radio')[0]);
+   expect(screen.getByText('Correct answer!')).toBeTruthy();
+ }finally{global.fetch=original;}
 });
