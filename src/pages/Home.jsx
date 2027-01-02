@@ -17,11 +17,7 @@ export default function Home() {
       <section className="ap-hero">
         <div className="ap-container ap-hero__grid">
           <div className="ap-hero__text">
-            <span className="ap-hero__eyebrow">Arya Pathshala</span><h1>Your Dreams, Your Guidance</h1>
-            <p>
-              Arya Pathshala is an online learning platform for Class 9, Class 10 and NEET students. Watch chapter-wise lectures, practise with
-              DPPs, and clear your doubts with an AI Tutor that explains in the language you are comfortable with.
-            </p>
+            <span className="ap-hero__eyebrow">Arya Pathshala</span><h1>Your Dreams Find Wings Here</h1>
             <div className="ap-row ap-row--wrap">
               <a href="#home-batches" className="ap-btn ap-btn--accent">
                 Explore Courses <ArrowRight size={18} aria-hidden="true" />
@@ -73,7 +69,7 @@ export default function Home() {
           </div>
         </div>
         <div className="ap-home-teachers" ref={teachersRef}>
-          {TEACHERS.map((t) => <TeacherCard key={t.id} teacher={t} />)}
+          {TEACHERS.map((t) => <TeacherCard key={t.id} teacher={t} avatarSize={112} />)}
         </div>
       </section>
       <SiteFooter />

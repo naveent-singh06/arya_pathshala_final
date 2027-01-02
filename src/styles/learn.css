@@ -359,7 +359,7 @@
 .ap-home-batches .ap-home-batch-body h3 { font-size: 1.02rem; line-height: 1.25; }
 .ap-home-batches .ap-home-batch-body p { font-size: .85rem; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ap-home-teachers { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-inline: contain; scrollbar-width: thin; padding: 4px 2px 12px; }
-.ap-home-teachers .ap-teachercard { flex: 0 0 min(76vw, 252px); min-width: 0; scroll-snap-align: start; padding: 14px 12px; gap: 7px; }
+.ap-home-teachers .ap-teachercard { flex: 0 0 min(76vw, 252px); min-width: 0; scroll-snap-align: start; padding: 11px 12px; gap: 7px; }
 .ap-home-teachers .ap-teachercard h3 { font-size: 1.05rem; }
 .ap-home-teachers .ap-teachercard p { font-size: .84rem; }
 .ap-home-teachers .ap-teachercard .ap-row { gap: 6px; }

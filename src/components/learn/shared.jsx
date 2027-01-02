@@ -108,10 +108,10 @@ export function CourseCard({ course }) {
   );
 }
 
-export function TeacherCard({ teacher }) {
+export function TeacherCard({ teacher, avatarSize = 144 }) {
   return (
     <article className="ap-card ap-teachercard" style={accentStyle(teacher.accent)}>
-      <Avatar teacher={teacher} size={144} />
+      <Avatar teacher={teacher} size={avatarSize} />
       <h3>{teacher.name}</h3>
       <span className="ap-badge ap-badge--subject">{teacher.subject}</span>
       <p>{teacher.intro}</p>
