@@ -48,7 +48,19 @@
 .ap-nav__link--sub { padding-left: 28px; color: var(--ap-muted) !important; }
 .ap-nav__btn { text-align: left; }
 .ap-hide-sm { display: none; }
-@media (min-width: 960px) {
+/* Keep the signed-in/admin header inside the viewport, including mobile desktop mode. */
+@media (max-width: 1199px) {
+  .ap-header__bar { gap: 8px; }
+  .ap-header .ap-brand { min-width: 0; }
+  .ap-header .ap-brand span { white-space: normal; overflow-wrap: anywhere; }
+  .ap-header__auth { flex: 0 0 auto; gap: 6px; }
+}
+@media (max-width: 420px) {
+  .ap-header__bar { padding-inline: 12px; }
+  .ap-header .ap-brand { font-size: 1rem; gap: 6px; }
+  .ap-header__auth .ap-btn { padding-inline: 8px; }
+}
+@media (min-width: 1200px) {
   .ap-nav--desktop { display: flex; }
   .ap-header__auth { margin-left: 8px; }
   .ap-header__burger { display: none; }
